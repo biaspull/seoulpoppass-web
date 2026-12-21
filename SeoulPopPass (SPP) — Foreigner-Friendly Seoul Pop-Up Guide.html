@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeoulPopPass (SPP) — Foreigner-Friendly Seoul Pop-Up Guide</title>
+  <meta name="description" content="Discover Seoul's hottest K-Beauty, K-Pop, Fashion & Dessert pop-up stores verified for walk-in entry, foreign cards, tax-free shopping, and free gifts." />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Hiragino Sans', sans-serif;
+      background-color: #FAFAF8;
+      color: #141414;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .modal-enter { animation: fadeSlideUp 0.22s ease-out forwards; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-anim { animation: toastIn 0.25s ease-out forwards; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #eceae4 25%, #f5f4f0 50%, #eceae4 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Optional Setup Banner (Only visible before real Supabase keys are pasted) -->
+  <div id="setupBanner" class="hidden bg-amber-50 border-b border-amber-200 text-amber-950 text-xs px-4 py-2 text-center font-medium">
+    Preview Mode — Open <code class="bg-amber-100 px-1.5 py-0.5 rounded font-mono">index.html</code> and paste your Supabase <strong>Project URL</strong> &amp; <strong>Publishable key</strong> to connect live data.
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 bg-[#FAFAF8]/95 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <button id="logoBtn" type="button" class="flex items-center gap-2.5 text-left group">
+        <span class="px-2.5 h-8 rounded-xl bg-[#141414] text-white flex items-center justify-center font-extrabold text-xs tracking-wider group-hover:bg-[#E84A27] transition-colors">SPP</span>
+        <div>
+          <div class="font-extrabold text-base leading-none tracking-tight text-stone-900">SeoulPopPass</div>
+          <div id="headerSub" class="text-[11px] text-stone-500 font-medium mt-0.5 hidden sm:block">No Korean phone needed</div>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Language Toggle -->
+        <div class="inline-flex items-center bg-stone-200/70 rounded-full p-0.5 text-xs font-semibold" role="group" aria-label="Language">
+          <button type="button" data-lang="en" class="lang-btn px-2.5 py-1 rounded-full transition-all">EN</button>
+          <button type="button" data-lang="jp" class="lang-btn px-2.5 py-1 rounded-full transition-all">日本語</button>
+          <button type="button" data-lang="kr" class="lang-btn px-2.5 py-1 rounded-full transition-all">한국어</button>
+        </div>
+
+        <!-- Saved Filter Button -->
+        <button id="savedToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-stone-200 bg-white text-xs font-semibold text-stone-700 hover:border-stone-400 transition-colors">
+          <i data-lucide="heart" class="w-3.5 h-3.5 text-[#E84A27]"></i>
+          <span id="savedBtnLabel" class="hidden sm:inline">Saved</span>
+          <span id="savedCount" class="bg-stone-100 text-stone-800 px-1.5 py-0.5 rounded-full text-[11px] leading-none">0</span>
+        </button>
+
+        <!-- Subscribe Button -->
+        <button id="headerDigestBtn" type="button" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-900 text-white text-xs font-semibold hover:bg-[#E84A27] transition-colors">
+          <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+          <span id="headerDigestLabel">Weekly Pass</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-6 pb-4">
+    <div class="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div class="max-w-xl">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 text-[#E84A27] text-xs font-bold mb-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#E84A27]"></span>
+          <span id="heroBadge">SeoulPopPass (SPP) · Updated Weekly</span>
+        </div>
+        <h1 id="heroTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 leading-tight">
+          Seoul's Hottest Pop-Up Stores, Without the Korean App Hassle.
+        </h1>
+        <p id="heroDesc" class="text-sm text-stone-600 mt-2 leading-relaxed">
+          Curated K-Beauty, K-Pop, Fashion &amp; Food pop-ups across Seongsu, Yeouido, Hannam &amp; Hongdae — checked for walk-in entry, foreign cards, and free gifts.
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
+        <button id="openNewsletterBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#E84A27] text-white text-sm font-bold hover:bg-[#cf3e1e] transition-colors shadow-sm">
+          <i data-lucide="mail" class="w-4 h-4"></i>
+          <span id="heroCta">Get Thursday Pop-Up Pass</span>
+        </button>
+        <div id="heroMetric" class="text-[11px] text-stone-500 text-center md:text-right font-medium">
+          seoulpoppass.com · Free weekly digest
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filter Bar -->
+  <section class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-2 sticky top-16 z-20 bg-[#FAFAF8]/95 backdrop-blur-sm">
+    <div class="flex flex-col gap-2.5">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="areaFilters"></div>
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="categoryFilters"></div>
+        <div class="flex items-center gap-2">
+          <button id="walkInToggle" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 hover:border-stone-400 transition-colors">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span id="walkInLabel">Walk-in OK</span>
+          </button>
+          <button id="giftToggle" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 hover:border-stone-400 transition-colors">
+            <i data-lucide="gift" class="w-3.5 h-3.5 text-[#E84A27]"></i>
+            <span id="giftLabel">Free Gift</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results Meta -->
+  <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-3 pb-2 flex items-center justify-between text-xs text-stone-500">
+    <span id="resultsCount" class="font-semibold text-stone-700">Loading pop-ups...</span>
+    <div class="flex items-center gap-3">
+      <span id="dataSourceBadge" class="text-[11px] font-medium text-stone-400"></span>
+      <button id="resetFiltersBtn" type="button" class="text-[#E84A27] font-semibold hover:underline hidden">Reset filters</button>
+    </div>
+  </div>
+
+  <!-- Main Card Grid -->
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-16 flex-1">
+    <div id="loadingGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5 hidden">
+      <div class="bg-white border border-stone-200 rounded-2xl overflow-hidden"><div class="aspect-[4/3] skeleton"></div><div class="p-5 space-y-2.5"><div class="h-3 w-24 skeleton rounded"></div><div class="h-5 w-3/4 skeleton rounded"></div><div class="h-3 w-full skeleton rounded"></div></div></div>
+      <div class="bg-white border border-stone-200 rounded-2xl overflow-hidden"><div class="aspect-[4/3] skeleton"></div><div class="p-5 space-y-2.5"><div class="h-3 w-24 skeleton rounded"></div><div class="h-5 w-2/3 skeleton rounded"></div><div class="h-3 w-full skeleton rounded"></div></div></div>
+    </div>
+
+    <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+    <div id="emptyState" class="hidden text-center py-16 bg-white border border-dashed border-stone-300 rounded-2xl">
+      <i data-lucide="search-x" class="w-9 h-9 text-stone-400 mx-auto mb-3"></i>
+      <p id="emptyTitle" class="font-bold text-stone-800 text-base">No pop-ups match these filters</p>
+      <p id="emptySub" class="text-xs text-stone-500 mt-1">Try clearing a filter or switching areas.</p>
+      <button id="emptyResetBtn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-[#E84A27] transition-colors">Show all pop-ups</button>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-stone-200 bg-white mt-auto">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500">
+      <div class="flex items-center gap-2">
+        <span class="px-1.5 py-0.5 rounded bg-stone-900 text-white font-extrabold text-[10px] tracking-wider">SPP</span>
+        <span><strong>SeoulPopPass</strong> · Foreigner-Friendly Seoul Pop-Up Guide</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <button id="footerSubscribeBtn" type="button" class="font-semibold text-stone-700 hover:text-[#E84A27] transition-colors">Thursday Digest</button>
+        <a href="mailto:contact@seoulpoppass.com" class="hover:text-stone-900 transition-colors">Partner / List a Pop-Up</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
+    <div class="modal-enter bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div id="modalHeroWrap" class="relative h-52 sm:h-64 shrink-0 bg-stone-900">
+        <img id="modalImg" src="" alt="" class="w-full h-full object-cover" />
+        <div id="modalImgFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center text-white/90 px-6 text-center">
+          <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold tracking-wider mb-2">SPP · SEOUL POP-UP</span>
+          <div id="modalFallbackBrand" class="text-2xl font-extrabold tracking-tight"></div>
+        </div>
+        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"></div>
+        <button id="closeDetailBtn" type="button" aria-label="Close" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 text-stone-900 flex items-center justify-center hover:bg-white shadow-sm">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <div class="absolute bottom-3 left-4 right-4 text-white">
+          <div id="modalBadges" class="flex flex-wrap gap-1.5 mb-2"></div>
+          <h2 id="modalTitle" class="text-xl sm:text-2xl font-extrabold leading-tight"></h2>
+          <p id="modalBrandMeta" class="text-xs text-white/85 mt-1 font-medium"></p>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <p id="modalOneLiner" class="text-sm text-stone-700 leading-relaxed font-medium"></p>
+
+        <!-- Foreigner Essential 3-Checks -->
+        <div class="bg-stone-50 border border-stone-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="checksHeading" class="text-xs font-extrabold uppercase tracking-wider text-stone-900 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+              Foreigner Essential 3-Checks
+            </h3>
+            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">SPP Verified</span>
+          </div>
+          <div id="modalChecks" class="space-y-2.5 text-xs"></div>
+        </div>
+
+        <!-- Highlights & Pro Tip -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div id="highlightsBlock">
+            <h4 id="highlightsHeading" class="text-xs font-extrabold uppercase tracking-wider text-stone-500 mb-2">Highlights</h4>
+            <ul id="modalHighlights" class="space-y-1.5 text-xs text-stone-700"></ul>
+          </div>
+          <div id="proTipBlock" class="bg-amber-50/70 border border-amber-200/70 rounded-xl p-3.5">
+            <h4 id="proTipHeading" class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-1.5 flex items-center gap-1">
+              <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i> Local Pro Tip
+            </h4>
+            <p id="modalProTip" class="text-xs text-amber-950 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Location & Map Deep Links -->
+        <div class="border border-stone-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div id="addressHeading" class="text-[11px] font-bold uppercase tracking-wider text-stone-500">Location &amp; Hours</div>
+              <div id="modalAddressEn" class="text-sm font-bold text-stone-900 mt-0.5"></div>
+              <div id="modalAddressKo" class="text-xs text-stone-500 mt-0.5"></div>
+              <div id="modalHours" class="text-xs text-stone-600 font-medium mt-1"></div>
+            </div>
+            <button id="copyAddressBtn" type="button" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-stone-700 transition-colors">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span id="copyAddressLabel">Copy KR</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <a id="googleMapLink" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 transition-colors">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Google Maps
+            </a>
+            <a id="naverMapLink" href="https://map.naver.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#03C75A] text-white text-xs font-bold hover:bg-[#02b350] transition-colors">
+              <i data-lucide="navigation" class="w-3.5 h-3.5"></i> Naver Map
+            </a>
+          </div>
+        </div>
+
+        <!-- QR Pass & Affiliates -->
+        <div class="border border-orange-200 bg-orange-50/50 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#E84A27]">SPP Pass Perk</span>
+              <h4 id="couponTitle" class="text-sm font-extrabold text-stone-900"></h4>
+            </div>
+            <button id="claimCouponBtn" type="button" class="shrink-0 px-3 py-2 rounded-xl bg-[#E84A27] text-white text-xs font-bold hover:bg-[#cf3e1e] transition-colors">
+              Show QR Pass
+            </button>
+          </div>
+          <div id="qrBox" class="hidden bg-white border border-stone-200 rounded-xl p-3 flex items-center gap-3">
+            <div class="w-16 h-16 rounded-lg bg-stone-900 text-white flex flex-col items-center justify-center shrink-0">
+              <i data-lucide="qr-code" class="w-10 h-10"></i>
+            </div>
+            <div class="text-xs">
+              <div class="font-bold text-stone-900" id="qrCodeId">SPP-PASS-2026</div>
+              <div class="text-stone-500 mt-0.5" id="qrHelper">Show this screen at the pop-up desk.</div>
+            </div>
+          </div>
+          <div id="affiliateSection" class="pt-2 border-t border-orange-200/70 hidden">
+            <div id="affiliateHeading" class="text-[11px] font-bold text-stone-600 mb-2">Nearby Travel Perks</div>
+            <div id="affiliateList" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thursday Newsletter Modal -->
+  <div id="newsletterModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+    <div class="modal-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 relative">
+      <button id="closeNewsletterBtn" type="button" aria-label="Close" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stone-100 text-stone-700 flex items-center justify-center hover:bg-stone-200">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="inline-flex items-center gap-1.5 text-xs font-bold text-[#E84A27] bg-orange-50 px-2.5 py-1 rounded-full mb-3">
+        <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+        <span id="nlBadge">Every Thursday 10 AM KST</span>
+      </div>
+      <h3 id="nlTitle" class="text-xl font-extrabold text-stone-900">Get Your Weekend Seoul Pop-Up Pass</h3>
+      <p id="nlDesc" class="text-xs text-stone-600 mt-1.5 leading-relaxed">
+        Tell us when you are visiting Seoul. We send only the top 5 pop-ups open during your trip.
+      </p>
+
+      <form id="newsletterForm" class="mt-4 space-y-3">
+        <div>
+          <label for="nlEmail" class="block text-xs font-bold text-stone-700 mb-1" id="nlEmailLabel">Email address</label>
+          <input id="nlEmail" type="email" required placeholder="traveler@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-[#E84A27]" />
+        </div>
+        <div>
+          <label for="nlWeek" class="block text-xs font-bold text-stone-700 mb-1" id="nlWeekLabel">Visiting Seoul week</label>
+          <select id="nlWeek" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#E84A27]">
+            <option value="Dec 24 – Dec 30, 2026">Dec 24 – Dec 30, 2026</option>
+            <option value="Dec 31 – Jan 6, 2027">Dec 31 – Jan 6, 2027</option>
+            <option value="Jan 7 – Jan 13, 2027">Jan 7 – Jan 13, 2027</option>
+            <option value="Living in Seoul">Living in Seoul (Weekly)</option>
+          </select>
+        </div>
+        <button type="submit" id="nlSubmitBtn" class="w-full py-2.5 rounded-xl bg-stone-900 text-white text-sm font-bold hover:bg-[#E84A27] transition-colors">
+          Subscribe Free
+        </button>
+      </form>
+      <div id="nlSuccess" class="hidden mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+        <div class="font-bold flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> <span id="nlSuccessTitle">You're on the SPP list!</span></div>
+        <p id="nlSuccessBody"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-stone-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // [배포 전 여기 2줄만 내 Supabase 값으로 교체하세요!]
+    // 절대 Secret key (sb_secret_...) 를 넣지 마시고, Publishable key 만 넣으세요.
+    // =========================================================================
+    const SUPABASE_URL = 'https://kdfqrwjreautbjiyeadj.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ji4fvQx3DbuI4Ayrn8FgQg_OkGiw7lV';
+    // =========================================================================
+
+    const IS_CONFIGURED =
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('YOUR_PROJECT_REF') &&
+      SUPABASE_PUBLISHABLE_KEY !== 'YOUR_PUBLISHABLE_KEY' &&
+      SUPABASE_PUBLISHABLE_KEY.length > 12;
+
+    const sb = (IS_CONFIGURED && window.supabase)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
+
+    const AREA_GRADIENTS = {
+      seongsu: 'from-stone-800 via-stone-700 to-amber-900',
+      yeouido: 'from-indigo-900 via-violet-800 to-fuchsia-900',
+      hannam: 'from-neutral-900 via-stone-800 to-neutral-700',
+      hongdae: 'from-emerald-900 via-teal-800 to-stone-900',
+      other: 'from-slate-900 via-slate-800 to-orange-900'
+    };
+
+    const UI_TEXT = {
+      en: {
+        headerSub: 'No Korean phone needed',
+        headerDigest: 'Weekly Pass',
+        saved: 'Saved',
+        heroBadge: 'SeoulPopPass (SPP) · Updated Weekly',
+        heroTitle: "Seoul's Hottest Pop-Up Stores, Without the Korean App Hassle.",
+        heroDesc: 'Curated K-Beauty, K-Pop, Fashion & Food pop-ups across Seongsu, Yeouido, Hannam & Hongdae — checked for walk-in entry, foreign cards, and free gifts.',
+        heroCta: 'Get Thursday Pop-Up Pass',
+        heroMetric: 'seoulpoppass.com · Free weekly digest',
+        walkIn: 'Walk-in OK',
+        freeGift: 'Free Gift',
+        showing: (n) => `Showing ${n} pop-up${n === 1 ? '' : 's'}`,
+        reset: 'Reset filters',
+        emptyTitle: 'No pop-ups match these filters',
+        emptySub: 'Try clearing a filter or switching areas.',
+        emptyBtn: 'Show all pop-ups',
+        checksHeading: 'Foreigner Essential 3-Checks',
+        highlightsHeading: 'Highlights',
+        proTipHeading: 'Local Pro Tip',
+        addressHeading: 'Location & Hours',
+        copyKr: 'Copy KR',
+        affiliateHeading: 'Nearby Travel Perks',
+        showQr: 'Show QR Pass',
+        hideQr: 'Hide QR Pass',
+        defaultCoupon: 'Check the pop-up desk for SPP visitor perks.',
+        checkLabels: { phone: 'No KR Phone Entry', pay: 'Foreign Card & Tax-Free', gift: 'Free Gift Mission' },
+        areas: { all: 'All Seoul', seongsu: 'Seongsu', yeouido: 'Yeouido (The Hyundai)', hannam: 'Hannam', hongdae: 'Hongdae', other: 'Other' },
+        cats: { all: 'All', k_beauty: 'K-Beauty', k_pop: 'K-Pop & IP', fashion: 'Fashion', food: 'Food & Cafe', lifestyle: 'Lifestyle' },
+        badges: { walkin: 'Walk-in OK', gift: 'Free Gift', res: 'Booking Needed' },
+        nlBadge: 'Every Thursday 10 AM KST',
+        nlTitle: 'Get Your Weekend Seoul Pop-Up Pass',
+        nlDesc: 'Tell us when you are visiting Seoul. We send only the top 5 pop-ups open during your trip.',
+        nlSubmit: 'Subscribe Free',
+        savedToast: 'Saved to your SPP list!',
+        removedToast: 'Removed from Saved'
+      },
+      jp: {
+        headerSub: '韓国の電話番号なしでOK',
+        headerDigest: '週末パス登録',
+        saved: '保存済み',
+        heroBadge: 'SeoulPopPass (SPP) · 毎週木曜更新',
+        heroTitle: '韓国語アプリ不要。ソウルの最新ポップアップを30秒で発見。',
+        heroDesc: '聖水・ザ現代ソウル・漢南・弘大のK-Beauty・K-Pop・ファッション限定ポップアップを、当日入場・免税・無料ギフト情報付きで厳選。',
+        heroCta: '木曜の週末パスを受け取る',
+        heroMetric: 'seoulpoppass.com · 無料メール配信',
+        walkIn: '当日入場OK',
+        freeGift: '無料ギフト',
+        showing: (n) => `${n}件のポップアップを表示中`,
+        reset: 'フィルター解除',
+        emptyTitle: '条件に合うポップアップがありません',
+        emptySub: 'エリアやフィルターを変更してみてください。',
+        emptyBtn: 'すべて表示',
+        checksHeading: '外国人旅行者向け 必須3チェック',
+        highlightsHeading: '見どころ',
+        proTipHeading: '現地攻略ヒント',
+        addressHeading: '場所・営業時間',
+        copyKr: '韓国語住所コピー',
+        affiliateHeading: '周辺おすすめ特典',
+        showQr: 'QRパスを表示',
+        hideQr: 'QRパスを閉じる',
+        defaultCoupon: '現地のポップアップデスクで特典をご確認ください。',
+        checkLabels: { phone: '韓国番号なしで入場', pay: '海外カード・免税', gift: '無料ギフト条件' },
+        areas: { all: 'ソウル全域', seongsu: '聖水 (ソンス)', yeouido: '汝矣島 (ザ現代)', hannam: '漢南 (ハンナム)', hongdae: '弘大 (ホンデ)', other: 'その他' },
+        cats: { all: 'すべて', k_beauty: 'K-Beauty', k_pop: 'K-Pop & IP', fashion: 'ファッション', food: 'カフェ・グルメ', lifestyle: 'ライフスタイル' },
+        badges: { walkin: '当日入場OK', gift: '無料ギフト', res: '要予約' },
+        nlBadge: '毎週木曜 午前10時配信',
+        nlTitle: '週末ソウルポップアップTOP5をお届け',
+        nlDesc: '旅行日程を選ぶだけで、滞在中に開催中の人気ポップアップ5選をメールでお送りします。',
+        nlSubmit: '無料で登録する',
+        savedToast: 'SPPリストに保存しました',
+        removedToast: '保存リストから削除しました'
+      },
+      kr: {
+        headerSub: '방한 외국인 특화 팝업 가이드',
+        headerDigest: '주간 패스 구독',
+        saved: '찜한 목록',
+        heroBadge: 'SeoulPopPass (SPP) · 매주 업데이트',
+        heroTitle: '한국 번호·본인인증 없이 바로 가는 서울 핵심 팝업스토어.',
+        heroDesc: '성수·더현대·한남·홍대의 K-뷰티·K-팝·패션·푸드 팝업을 현장 입장, 해외 카드 결제, 무료 증정품 기준으로 엄선했습니다.',
+        heroCta: '목요일 주말 팝업 패스 받기',
+        heroMetric: 'seoulpoppass.com · 무료 주간 뉴스레터',
+        walkIn: '현장 입장 OK',
+        freeGift: '무료 증정품',
+        showing: (n) => `총 ${n}개의 팝업스토어`,
+        reset: '필터 초기화',
+        emptyTitle: '조건에 맞는 팝업스토어가 없습니다',
+        emptySub: '필터를 해제하거나 다른 권역을 선택해 보세요.',
+        emptyBtn: '전체 팝업 보기',
+        checksHeading: '외국인 필수 체크 3종',
+        highlightsHeading: '핵심 포인트',
+        proTipHeading: '방문 꿀팁',
+        addressHeading: '위치 및 운영시간',
+        copyKr: '주소 복사',
+        affiliateHeading: '근처 추천 여행 혜택',
+        showQr: 'QR 패스 보기',
+        hideQr: 'QR 패스 닫기',
+        defaultCoupon: '현장 안내 데스크에서 방문객 혜택을 확인하세요.',
+        checkLabels: { phone: '한국 번호 없이 입장', pay: '해외카드·택스리펀드', gift: '무료 증정 미션' },
+        areas: { all: '서울 전체', seongsu: '성수동', yeouido: '여의도 (더현대)', hannam: '한남동', hongdae: '홍대', other: '기타' },
+        cats: { all: '전체', k_beauty: 'K-뷰티', k_pop: 'K-팝 & IP', fashion: '패션', food: '푸드·카페', lifestyle: '라이프스타일' },
+        badges: { walkin: '현장 입장 OK', gift: '무료 증정', res: '사전예약' },
+        nlBadge: '매주 목요일 오전 10시 발송',
+        nlTitle: '이번 주말 서울 팝업 TOP 5 받아보기',
+        nlDesc: '방문 예정 주간을 선택하면 해당 기간에 열리는 외국인 친화 팝업 5곳을 보내드립니다.',
+        nlSubmit: '무료 구독하기',
+        savedToast: 'SPP 찜한 목록에 저장했습니다',
+        removedToast: '찜한 목록에서 제거했습니다'
+      }
+    };
+
+    // Fallback preview data shown ONLY when Supabase keys are not yet configured
+    const SAMPLE_FALLBACK_POPUPS = [
+      {
+        id: 'd78e4301-1593-40a2-baf9-acd22c2e181f',
+        slug: 'knotted-hannam-2026-12-24',
+        brand_name: 'Knotted Donut',
+        area: 'hannam',
+        category: 'food',
+        start_date: '2026-12-24',
+        end_date: '2027-01-12',
+        opening_hours: '11:00–20:00',
+        address_ko: '서울 용산구 이태원로54길 28',
+        address_en: '28, Itaewon-ro 54-gil, Yongsan-gu, Seoul',
+        google_map_url: 'https://www.google.com/maps/search/?api=1&query=%EC%84%9C%EC%9A%B8%20%EC%9A%A9%EC%82%B0%EA%B5%AC%20%EC%9D%B4%ED%83%9C%EC%9B%90%EB%A1%9C54%EA%B8%B8%2028',
+        naver_map_url: 'https://map.naver.com/p/search/%EC%84%9C%EC%9A%B8%20%EC%9A%A9%EC%82%B0%EA%B5%AC%20%EC%9D%B4%ED%83%9C%EC%9B%90%EB%A1%9C54%EA%B8%B8%2028',
+        image_url: null,
+        walk_in_ok: true,
+        reservation_required: false,
+        free_gift: true,
+        foreigner_checks: {
+          phone: { status: 'yes', en: 'Walk-in entry allowed without reservation.', jp: '予約なしで当日入場可能です。', kr: '예약 없이 현장 입장 가능합니다.' },
+          pay: { status: 'yes', en: 'Foreign credit cards accepted.', jp: '海外クレジットカード決済に対応。', kr: '해외 카드 결제 가능.' },
+          gift: { status: 'yes', en: 'Upload an Instagram Story for a free mini sticker.', jp: 'Instagramストーリー投稿でミニステッカー進呈。', kr: '인스타 스토리 업로드 시 미니 스티커 증정.' }
+        },
+        content_en: {
+          title: 'Knotted Donut Hannam Winter Pop-up',
+          oneLiner: 'A sweet winter pop-up store by Knotted Donut in Hannam.',
+          highlights: ['Walk-in friendly with zero booking needed', 'Foreign credit cards accepted on site', 'Limited winter donut flavors in Hannam'],
+          proTip: 'Upload an Instagram story during your visit to claim your free mini sticker gift.',
+          coupon: 'SPP Preview Pass · Check counter perks'
+        },
+        content_jp: {
+          title: 'Knotted Donut 漢南ウィンターポップアップ',
+          oneLiner: '漢南洞で楽しむKnotted Donutの冬限定ポップアップ。',
+          highlights: ['事前予約なしで当日入場OK', '海外クレジットカード利用可能', '漢南限定の冬メニューを販売'],
+          proTip: '訪問時にInstagramストーリーを投稿するとミニステッカーがもらえます。',
+          coupon: 'SPPプレビューパス・現地特典をご確認ください'
+        },
+        content_kr: {
+          title: '노티드 도넛 한남 윈터 팝업',
+          oneLiner: '한남동에서 만나는 노티드 도넛의 달콤한 겨울 시즌 팝업.',
+          highlights: ['사전예약 없이 현장 입장 가능', '해외 카드 결제 지원', '한남 팝업 한정 겨울 메뉴'],
+          proTip: '방문 중 인스타 스토리를 업로드하면 미니 스티커를 받을 수 있습니다.',
+          coupon: 'SPP 프리뷰 패스 · 현장 혜택 확인'
+        },
+        affiliates: []
+      }
+    ];
+
+    let popups = [];
+    let state = {
+      lang: 'en',
+      area: 'all',
+      category: 'all',
+      walkInOnly: false,
+      giftOnly: false,
+      savedOnly: false,
+      savedIds: [],
+      activePopupId: null
+    };
+
+    try {
+      const stored = localStorage.getItem('spp_saved_ids');
+      if (stored) state.savedIds = JSON.parse(stored);
+    } catch (e) {}
+
+    function saveIdsToStorage() {
+      try {
+        localStorage.setItem('spp_saved_ids', JSON.stringify(state.savedIds));
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden', 'toast-anim');
+      void el.offsetWidth;
+      el.classList.add('toast-anim');
+      clearTimeout(window.__sppToast);
+      window.__sppToast = setTimeout(() => el.classList.add('hidden'), 2500);
+    }
+
+    function getLocalizedContent(p) {
+      const langMap = { en: p.content_en, jp: p.content_jp, kr: p.content_kr };
+      const chosen = langMap[state.lang] || {};
+      const fallback = p.content_en || {};
+      return {
+        title: chosen.title || fallback.title || p.brand_name,
+        oneLiner: chosen.oneLiner || fallback.oneLiner || `${p.brand_name} pop-up in ${p.area}.`,
+        highlights: (Array.isArray(chosen.highlights) && chosen.highlights.filter(Boolean).length > 0)
+          ? chosen.highlights.filter(Boolean)
+          : (Array.isArray(fallback.highlights) ? fallback.highlights.filter(Boolean) : []),
+        proTip: chosen.proTip || fallback.proTip || '',
+        coupon: chosen.coupon || fallback.coupon || UI_TEXT[state.lang].defaultCoupon
+      };
+    }
+
+    function getCheckText(p, key) {
+      const obj = (p.foreigner_checks && p.foreigner_checks[key]) || {};
+      return {
+        status: obj.status || 'unknown',
+        text: obj[state.lang] || obj.en || (state.lang === 'kr' ? '공식 안내 미발표' : state.lang === 'jp' ? '公式情報未発表' : 'Not announced yet')
+      };
+    }
+
+    function formatDates(start, end) {
+      if (!start && !end) return '';
+      const s = (start || '').replace(/-/g, '.');
+      const e = (end || '').replace(/-/g, '.');
+      return s && e ? `${s} – ${e}` : (s || e);
+    }
+
+    async function logClickEvent(popupId, eventType, utmTag) {
+      if (!sb) return;
+      try {
+        await sb.from('click_events').insert([{
+          popup_id: popupId || null,
+          event_type: eventType,
+          utm_tag: utmTag || eventType,
+          lang: state.lang
+        }]);
+      } catch (e) {
+        // Silent fail so outbound links are never blocked
+      }
+    }
+
+    async function loadPopups() {
+      const loadingGrid = document.getElementById('loadingGrid');
+      const grid = document.getElementById('cardsGrid');
+      const badge = document.getElementById('dataSourceBadge');
+
+      if (!sb) {
+        document.getElementById('setupBanner').classList.remove('hidden');
+        badge.textContent = 'Sample Preview';
+        popups = SAMPLE_FALLBACK_POPUPS;
+        renderAll();
+        return;
+      }
+
+      loadingGrid.classList.remove('hidden');
+      grid.classList.add('hidden');
+
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const { data, error } = await sb
+          .from('popups')
+          .select('*')
+          .eq('status', 'published')
+          .gte('end_date', today)
+          .order('start_date', { ascending: true });
+
+        if (error) throw error;
+        popups = data || [];
+        badge.textContent = 'Live DB';
+      } catch (err) {
+        popups = [];
+        badge.textContent = 'Connection Error';
+        showToast('Could not load live pop-ups. Check Supabase RLS & keys.');
+      } finally {
+        loadingGrid.classList.add('hidden');
+        grid.classList.remove('hidden');
+        renderAll();
+      }
+    }
+
+    function renderStaticText() {
+      const t = UI_TEXT[state.lang];
+      document.getElementById('headerSub').textContent = t.headerSub;
+      document.getElementById('headerDigestLabel').textContent = t.headerDigest;
+      document.getElementById('savedBtnLabel').textContent = t.saved;
+      document.getElementById('heroBadge').textContent = t.heroBadge;
+      document.getElementById('heroTitle').textContent = t.heroTitle;
+      document.getElementById('heroDesc').textContent = t.heroDesc;
+      document.getElementById('heroCta').textContent = t.heroCta;
+      document.getElementById('heroMetric').textContent = t.heroMetric;
+      document.getElementById('walkInLabel').textContent = t.walkIn;
+      document.getElementById('giftLabel').textContent = t.freeGift;
+      document.getElementById('resetFiltersBtn').textContent = t.reset;
+      document.getElementById('emptyTitle').textContent = t.emptyTitle;
+      document.getElementById('emptySub').textContent = t.emptySub;
+      document.getElementById('emptyResetBtn').textContent = t.emptyBtn;
+      document.getElementById('nlBadge').textContent = t.nlBadge;
+      document.getElementById('nlTitle').textContent = t.nlTitle;
+      document.getElementById('nlDesc').textContent = t.nlDesc;
+      document.getElementById('nlSubmitBtn').textContent = t.nlSubmit;
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        const active = btn.dataset.lang === state.lang;
+        btn.className = `lang-btn px-2.5 py-1 rounded-full transition-all ${
+          active ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+        }`;
+      });
+    }
+
+    function renderFilters() {
+      const t = UI_TEXT[state.lang];
+      document.getElementById('areaFilters').innerHTML = Object.entries(t.areas).map(([key, label]) => {
+        const active = state.area === key;
+        return `<button type="button" data-area="${key}" class="area-pill shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+          active ? 'bg-stone-900 text-white shadow-xs' : 'bg-white border border-stone-200 text-stone-700 hover:border-stone-400'
+        }">${label}</button>`;
+      }).join('');
+
+      document.getElementById('categoryFilters').innerHTML = Object.entries(t.cats).map(([key, label]) => {
+        const active = state.category === key;
+        return `<button type="button" data-cat="${key}" class="cat-pill shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+          active ? 'bg-orange-100 text-[#E84A27]' : 'text-stone-600 hover:bg-stone-200/60'
+        }">${label}</button>`;
+      }).join('');
+
+      document.getElementById('walkInToggle').className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${
+        state.walkInOnly ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+      }`;
+      document.getElementById('giftToggle').className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${
+        state.giftOnly ? 'border-[#E84A27] bg-orange-50 text-[#E84A27]' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+      }`;
+      document.getElementById('savedToggleBtn').className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+        state.savedOnly ? 'border-[#E84A27] bg-orange-50 text-[#E84A27]' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400'
+      }`;
+      document.getElementById('savedCount').textContent = state.savedIds.length;
+    }
+
+    function getFilteredPopups() {
+      return popups.filter(p => {
+        if (state.area !== 'all' && p.area !== state.area) return false;
+        if (state.category !== 'all' && p.category !== state.category) return false;
+        if (state.walkInOnly && !p.walk_in_ok) return false;
+        if (state.giftOnly && !p.free_gift) return false;
+        if (state.savedOnly && !state.savedIds.includes(p.id)) return false;
+        return true;
+      });
+    }
+
+    function renderCards() {
+      const t = UI_TEXT[state.lang];
+      const list = getFilteredPopups();
+      const grid = document.getElementById('cardsGrid');
+      const empty = document.getElementById('emptyState');
+      const hasFilter = state.area !== 'all' || state.category !== 'all' || state.walkInOnly || state.giftOnly || state.savedOnly;
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilter);
+      document.getElementById('resultsCount').textContent = t.showing(list.length);
+
+      if (list.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = list.map(p => {
+        const c = getLocalizedContent(p);
+        const isSaved = state.savedIds.includes(p.id);
+        const grad = AREA_GRADIENTS[p.area] || AREA_GRADIENTS.other;
+        const areaLabel = t.areas[p.area] || p.area;
+        const catLabel = t.cats[p.category] || p.category;
+        const imgBlock = p.image_url
+          ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(c.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />`
+          : `<div class="w-full h-full bg-gradient-to-br ${grad} flex flex-col items-center justify-center p-6 text-center text-white">
+               <span class="px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold tracking-widest uppercase mb-2">SPP · ${escapeHtml(catLabel)}</span>
+               <div class="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">${escapeHtml(p.brand_name)}</div>
+               <div class="text-xs text-white/75 mt-1">${escapeHtml(areaLabel)}</div>
+             </div>`;
+
+        return `
+          <article data-open-id="${escapeHtml(p.id)}" class="popup-card group cursor-pointer bg-white border border-stone-200/90 rounded-2xl overflow-hidden shadow-xs hover:shadow-md hover:border-stone-300 transition-all flex flex-col">
+            <div class="relative aspect-[4/3] overflow-hidden bg-stone-100">
+              ${imgBlock}
+              <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-1 rounded-full bg-stone-900/85 text-white text-[11px] font-bold backdrop-blur-xs">${escapeHtml(areaLabel)}</span>
+                ${p.walk_in_ok
+                  ? `<span class="px-2.5 py-1 rounded-full bg-emerald-600/90 text-white text-[11px] font-bold backdrop-blur-xs">${t.badges.walkin}</span>`
+                  : `<span class="px-2.5 py-1 rounded-full bg-amber-600/90 text-white text-[11px] font-bold backdrop-blur-xs">${t.badges.res}</span>`}
+                ${p.free_gift ? `<span class="px-2.5 py-1 rounded-full bg-[#E84A27]/95 text-white text-[11px] font-bold backdrop-blur-xs">${t.badges.gift}</span>` : ''}
+              </div>
+              <button type="button" data-save-id="${escapeHtml(p.id)}" aria-label="Save pop-up" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm transition-transform active:scale-90">
+                <i data-lucide="heart" class="w-4 h-4 ${isSaved ? 'fill-[#E84A27] text-[#E84A27]' : 'text-stone-700'}"></i>
+              </button>
+            </div>
+            <div class="p-4 sm:p-5 flex-1 flex flex-col">
+              <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-stone-500 uppercase tracking-wide">
+                <span>${escapeHtml(catLabel)} · ${escapeHtml(p.brand_name)}</span>
+                <span>${escapeHtml(formatDates(p.start_date, p.end_date))}</span>
+              </div>
+              <h2 class="text-lg font-extrabold text-stone-900 mt-1.5 group-hover:text-[#E84A27] transition-colors leading-snug">${escapeHtml(c.title)}</h2>
+              <p class="text-xs text-stone-600 mt-1.5 leading-relaxed line-clamp-2">${escapeHtml(c.oneLiner)}</p>
+              <div class="mt-auto pt-4 flex items-center justify-between text-xs border-t border-stone-100 mt-4">
+                <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                  ${p.walk_in_ok ? t.badges.walkin : t.badges.res}
+                </span>
+                <span class="inline-flex items-center gap-1 font-bold text-stone-900 group-hover:translate-x-0.5 transition-transform">
+                  Details <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function openDetailModal(id) {
+      const p = popups.find(item => String(item.id) === String(id));
+      if (!p) return;
+      state.activePopupId = p.id;
+      const t = UI_TEXT[state.lang];
+      const c = getLocalizedContent(p);
+      const grad = AREA_GRADIENTS[p.area] || AREA_GRADIENTS.other;
+
+      const modalImg = document.getElementById('modalImg');
+      const fallback = document.getElementById('modalImgFallback');
+      if (p.image_url) {
+        modalImg.src = p.image_url;
+        modalImg.alt = c.title;
+        modalImg.classList.remove('hidden');
+        fallback.classList.add('hidden');
+      } else {
+        modalImg.classList.add('hidden');
+        fallback.className = `absolute inset-0 bg-gradient-to-br ${grad} flex flex-col items-center justify-center text-white/95 px-6 text-center`;
+        document.getElementById('modalFallbackBrand').textContent = p.brand_name;
+      }
+
+      document.getElementById('modalTitle').textContent = c.title;
+      document.getElementById('modalBrandMeta').textContent = `${p.brand_name} · ${formatDates(p.start_date, p.end_date)}`;
+      document.getElementById('modalOneLiner').textContent = c.oneLiner;
+      document.getElementById('modalBadges').innerHTML = `
+        <span class="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-[11px] font-bold">${escapeHtml(t.areas[p.area] || p.area)}</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-white text-[11px] font-bold">${escapeHtml(t.cats[p.category] || p.category)}</span>
+      `;
+
+      document.getElementById('checksHeading').innerHTML = `<i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> ${t.checksHeading}`;
+      document.getElementById('highlightsHeading').textContent = t.highlightsHeading;
+      document.getElementById('proTipHeading').innerHTML = `<i data-lucide="lightbulb" class="w-3.5 h-3.5"></i> ${t.proTipHeading}`;
+      document.getElementById('addressHeading').textContent = t.addressHeading;
+      document.getElementById('copyAddressLabel').textContent = t.copyKr;
+      document.getElementById('affiliateHeading').textContent = t.affiliateHeading;
+
+      const statusBadge = (st) => {
+        if (st === 'yes') return '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">YES</span>';
+        if (st === 'warn') return '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">PARTIAL</span>';
+        if (st === 'no') return '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">NO</span>';
+        return '<span class="px-1.5 py-0.5 rounded bg-stone-200 text-stone-700 font-bold text-[10px]">INFO</span>';
+      };
+
+      const chPhone = getCheckText(p, 'phone');
+      const chPay = getCheckText(p, 'pay');
+      const chGift = getCheckText(p, 'gift');
+      document.getElementById('modalChecks').innerHTML = `
+        <div class="flex items-start gap-2.5">${statusBadge(chPhone.status)}<div><span class="font-bold text-stone-900">${t.checkLabels.phone}:</span> <span class="text-stone-600">${escapeHtml(chPhone.text)}</span></div></div>
+        <div class="flex items-start gap-2.5">${statusBadge(chPay.status)}<div><span class="font-bold text-stone-900">${t.checkLabels.pay}:</span> <span class="text-stone-600">${escapeHtml(chPay.text)}</span></div></div>
+        <div class="flex items-start gap-2.5">${statusBadge(chGift.status)}<div><span class="font-bold text-stone-900">${t.checkLabels.gift}:</span> <span class="text-stone-600">${escapeHtml(chGift.text)}</span></div></div>
+      `;
+
+      const hlBlock = document.getElementById('highlightsBlock');
+      if (c.highlights.length > 0) {
+        hlBlock.classList.remove('hidden');
+        document.getElementById('modalHighlights').innerHTML = c.highlights.map(h =>
+          `<li class="flex items-start gap-1.5"><span class="text-[#E84A27] font-bold">•</span><span>${escapeHtml(h)}</span></li>`
+        ).join('');
+      } else {
+        hlBlock.classList.add('hidden');
+      }
+
+      const tipBlock = document.getElementById('proTipBlock');
+      if (c.proTip) {
+        tipBlock.classList.remove('hidden');
+        document.getElementById('modalProTip').textContent = c.proTip;
+      } else {
+        tipBlock.classList.add('hidden');
+      }
+
+      document.getElementById('modalAddressEn').textContent = p.address_en || p.address_ko;
+      document.getElementById('modalAddressKo').textContent = p.address_ko;
+      document.getElementById('modalHours').textContent = p.opening_hours || '';
+
+      const encoded = encodeURIComponent(p.address_ko || '');
+      document.getElementById('googleMapLink').href = p.google_map_url || `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+      document.getElementById('naverMapLink').href = p.naver_map_url || `https://map.naver.com/p/search/${encoded}`;
+
+      document.getElementById('couponTitle').textContent = c.coupon;
+      document.getElementById('qrBox').classList.add('hidden');
+      document.getElementById('claimCouponBtn').textContent = t.showQr;
+      document.getElementById('qrCodeId').textContent = `SPP-${String(p.slug || p.id).slice(0, 12).toUpperCase()}`;
+
+      const affSection = document.getElementById('affiliateSection');
+      const affList = Array.isArray(p.affiliates) ? p.affiliates.filter(a => a && a.label && a.url) : [];
+      if (affList.length > 0) {
+        affSection.classList.remove('hidden');
+        document.getElementById('affiliateList').innerHTML = affList.map(a =>
+          `<a href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer" data-utm="${escapeHtml(a.tag || a.label)}" class="aff-link inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-orange-200 text-xs font-semibold text-stone-800 hover:border-[#E84A27] hover:text-[#E84A27] transition-colors">
+            <span>${escapeHtml(a.label)}</span><i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>`
+        ).join('');
+      } else {
+        affSection.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('detailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.activePopupId = null;
+    }
+
+    function renderAll() {
+      renderStaticText();
+      renderFilters();
+      renderCards();
+    }
+
+    function resetAllFilters() {
+      state.area = 'all';
+      state.category = 'all';
+      state.walkInOnly = false;
+      state.giftOnly = false;
+      state.savedOnly = false;
+      renderAll();
+    }
+
+    function openNewsletter() {
+      document.getElementById('nlSuccess').classList.add('hidden');
+      document.getElementById('newsletterForm').classList.remove('hidden');
+      const modal = document.getElementById('newsletterModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeNewsletter() {
+      const modal = document.getElementById('newsletterModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.lang = btn.dataset.lang;
+        renderAll();
+        if (state.activePopupId) openDetailModal(state.activePopupId);
+      });
+    });
+
+    document.getElementById('areaFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.area-pill');
+      if (!btn) return;
+      state.area = btn.dataset.area;
+      renderAll();
+    });
+
+    document.getElementById('categoryFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.cat-pill');
+      if (!btn) return;
+      state.category = btn.dataset.cat;
+      renderAll();
+    });
+
+    document.getElementById('walkInToggle').addEventListener('click', () => { state.walkInOnly = !state.walkInOnly; renderAll(); });
+    document.getElementById('giftToggle').addEventListener('click', () => { state.giftOnly = !state.giftOnly; renderAll(); });
+    document.getElementById('savedToggleBtn').addEventListener('click', () => { state.savedOnly = !state.savedOnly; renderAll(); });
+    document.getElementById('resetFiltersBtn').addEventListener('click', resetAllFilters);
+    document.getElementById('emptyResetBtn').addEventListener('click', resetAllFilters);
+    document.getElementById('logoBtn').addEventListener('click', resetAllFilters);
+
+    document.getElementById('cardsGrid').addEventListener('click', (e) => {
+      const saveBtn = e.target.closest('.save-btn');
+      if (saveBtn) {
+        e.stopPropagation();
+        const id = saveBtn.dataset.saveId;
+        const t = UI_TEXT[state.lang];
+        if (state.savedIds.includes(id)) {
+          state.savedIds = state.savedIds.filter(x => x !== id);
+          showToast(t.removedToast);
+        } else {
+          state.savedIds.push(id);
+          showToast(t.savedToast);
+        }
+        saveIdsToStorage();
+        renderFilters();
+        renderCards();
+        return;
+      }
+      const card = e.target.closest('.popup-card');
+      if (card) openDetailModal(card.dataset.openId);
+    });
+
+    document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
+    document.getElementById('detailModal').addEventListener('click', (e) => { if (e.target.id === 'detailModal') closeDetailModal(); });
+
+    document.getElementById('copyAddressBtn').addEventListener('click', () => {
+      const addr = document.getElementById('modalAddressKo').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(addr).then(() => showToast('Copied Korean address!')).catch(() => fallbackCopy(addr));
+      } else {
+        fallbackCopy(addr);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Copied Korean address!');
+    }
+
+    document.getElementById('googleMapLink').addEventListener('click', () => logClickEvent(state.activePopupId, 'google_map', 'detail_google_map'));
+    document.getElementById('naverMapLink').addEventListener('click', () => logClickEvent(state.activePopupId, 'naver_map', 'detail_naver_map'));
+    document.getElementById('affiliateList').addEventListener('click', (e) => {
+      const link = e.target.closest('.aff-link');
+      if (link) logClickEvent(state.activePopupId, 'affiliate', link.dataset.utm);
+    });
+
+    document.getElementById('claimCouponBtn').addEventListener('click', () => {
+      const qrBox = document.getElementById('qrBox');
+      const t = UI_TEXT[state.lang];
+      const isHidden = qrBox.classList.contains('hidden');
+      qrBox.classList.toggle('hidden');
+      document.getElementById('claimCouponBtn').textContent = isHidden ? t.hideQr : t.showQr;
+      if (isHidden) logClickEvent(state.activePopupId, 'qr_pass', 'detail_qr_pass');
+    });
+
+    document.getElementById('openNewsletterBtn').addEventListener('click', openNewsletter);
+    document.getElementById('headerDigestBtn').addEventListener('click', openNewsletter);
+    document.getElementById('footerSubscribeBtn').addEventListener('click', openNewsletter);
+    document.getElementById('closeNewsletterBtn').addEventListener('click', closeNewsletter);
+    document.getElementById('newsletterModal').addEventListener('click', (e) => { if (e.target.id === 'newsletterModal') closeNewsletter(); });
+
+    document.getElementById('newsletterForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('nlEmail').value.trim();
+      const visitWeek = document.getElementById('nlWeek').value;
+      const btn = document.getElementById('nlSubmitBtn');
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      try {
+        if (sb) {
+          const { error } = await sb.from('subscribers').insert([{
+            email,
+            lang: state.lang,
+            visit_week: visitWeek
+          }]);
+          if (error && error.code !== '23505') throw error;
+        }
+        document.getElementById('newsletterForm').classList.add('hidden');
+        document.getElementById('nlSuccess').classList.remove('hidden');
+        document.getElementById('nlSuccessBody').textContent = `${email} — Scheduled for Thursday 10 AM KST (${visitWeek}).`;
+        lucide.createIcons();
+      } catch (err) {
+        showToast('Subscription failed. Please try again.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    });
+
+    // Boot
+    renderStaticText();
+    renderFilters();
+    loadPopups();
+  </script>
+</body>
+</html>
