@@ -3,6 +3,7 @@ import html
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -210,13 +211,29 @@ def generate_social_drafts(popups: list) -> str:
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0.6},
     }
-    res = http_json(url, method="POST", payload=payload, timeout=45)
-    return (
-        res.get("candidates", [{}])[0]
-        .get("content", {})
-        .get("parts", [{}])[0]
-        .get("text", "No draft generated.")
-    )
+    last_err = None
+    for attempt in range(3):
+        try:
+            res = http_json(url, method="POST", payload=payload, timeout=45)
+            return (
+                res.get("candidates", [{}])[0]
+                .get("content", {})
+                .get("parts", [{}])[0]
+                .get("text", "No draft generated.")
+            )
+        except urllib.error.HTTPError as exc:
+            last_err = exc
+            if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
+                wait = 3 * (attempt + 1)
+                print(f"[WARN] Gemini HTTP {exc.code}; retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            break
+        except Exception as exc:
+            last_err = exc
+            break
+    print(f"[WARN] Social draft generation skipped due to Gemini error: {last_err}")
+    return f"Gemini temporarily unavailable ({last_err}). Re-run workflow later for social drafts."
 
 
 def send_telegram_chunks(text: str):
