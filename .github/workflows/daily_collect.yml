@@ -19,6 +19,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install Pillow for editorial thumbnail generation
+        run: pip install --quiet pillow
+
       - name: Run daily pop-up collector
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -29,4 +32,7 @@ jobs:
           GOOGLE_ALERT_RSS_URLS: ${{ secrets.GOOGLE_ALERT_RSS_URLS }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AFF_LINK_ESIM: ${{ secrets.AFF_LINK_ESIM }}
+          AFF_LINK_CREATRIP: ${{ secrets.AFF_LINK_CREATRIP }}
+          AFF_LINK_KLOOK: ${{ secrets.AFF_LINK_KLOOK }}
         run: python3 scripts/collect_popups.py
