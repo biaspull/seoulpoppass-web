@@ -1,5 +1,6 @@
 import datetime
 import html
+import io
 import json
 import os
 import re
@@ -8,6 +9,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
 
 # --- Configuration from GitHub Actions Secrets ---
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -25,6 +32,11 @@ GOOGLE_ALERT_RSS_URLS = [
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
+
+# Optional affiliate links auto-attached to every new pop-up card
+AFF_LINK_ESIM = os.environ.get("AFF_LINK_ESIM", "").strip()
+AFF_LINK_CREATRIP = os.environ.get("AFF_LINK_CREATRIP", "").strip()
+AFF_LINK_KLOOK = os.environ.get("AFF_LINK_KLOOK", "").strip()
 
 SEARCH_QUERIES = [
     "성수 팝업스토어",
@@ -186,6 +198,162 @@ def call_gemini(article_text: str):
     return json.loads(text)
 
 
+
+AREA_PALETTES = {
+    "seongsu": ((28, 25, 23), (120, 53, 15)),
+    "yeouido": ((30, 27, 75), (134, 25, 143)),
+    "hannam": ((23, 23, 23), (68, 64, 60)),
+    "hongdae": ((6, 78, 59), (17, 94, 89)),
+    "other": ((15, 23, 42), (154, 52, 18)),
+}
+AREA_LABELS = {
+    "seongsu": "SEONGSU",
+    "yeouido": "THE HYUNDAI · YEOUIDO",
+    "hannam": "HANNAM-DONG",
+    "hongdae": "HONGDAE",
+    "other": "SEOUL",
+}
+CAT_LABELS = {
+    "k_beauty": "K-BEAUTY",
+    "k_pop": "K-POP & IP",
+    "fashion": "FASHION",
+    "food": "FOOD & CAFE",
+    "lifestyle": "LIFESTYLE",
+}
+
+
+def load_font(size: int, bold: bool = False):
+    candidates = (
+        [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        ]
+        if bold
+        else [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        ]
+    )
+    for fp in candidates:
+        if os.path.exists(fp):
+            return ImageFont.truetype(fp, size)
+    return ImageFont.load_default()
+
+
+def generate_editorial_card_bytes(row: dict) -> bytes:
+    """Create a clean 960x720 (4:3) editorial card JPEG with zero copyright risk."""
+    w, h = 960, 720
+    c1, c2 = AREA_PALETTES.get(row.get("area"), AREA_PALETTES["other"])
+    img = Image.new("RGB", (w, h), c1)
+    draw = ImageDraw.Draw(img)
+
+    # Diagonal-style vertical gradient
+    for y in range(h):
+        t = y / float(h)
+        r = int(c1[0] + (c2[0] - c1[0]) * t)
+        g = int(c1[1] + (c2[1] - c1[1]) * t)
+        b = int(c1[2] + (c2[2] - c1[2]) * t)
+        draw.line([(0, y), (w, y)], fill=(r, g, b))
+
+    # Subtle decorative geometric frame
+    draw.rounded_rectangle([40, 40, w - 40, h - 40], radius=28, outline=(255, 255, 255), width=2)
+
+    f_badge = load_font(22, bold=True)
+    f_sub = load_font(24, bold=True)
+    f_brand = load_font(64, bold=True)
+    f_meta = load_font(26, bold=False)
+    f_pill = load_font(21, bold=True)
+
+    # Top-left SPP badge
+    draw.rounded_rectangle([72, 72, 168, 120], radius=12, fill=(232, 74, 39))
+    draw.text((95, 84), "SPP", font=f_badge, fill=(255, 255, 255))
+
+    # Top-right area label
+    area_txt = AREA_LABELS.get(row.get("area"), "SEOUL")
+    aw = draw.textlength(area_txt, font=f_sub)
+    draw.text((w - 72 - aw, 83), area_txt, font=f_sub, fill=(245, 245, 244))
+
+    # Category pill
+    cat_txt = CAT_LABELS.get(row.get("category"), "POP-UP")
+    draw.text((76, 255), f"SEOUL POP-UP  ·  {cat_txt}", font=f_sub, fill=(253, 186, 116))
+
+    # Brand name (wrap cleanly if long)
+    brand = str(row.get("brand_name") or "Seoul Pop-Up").strip()
+    words = brand.split()
+    lines, cur = [], ""
+    for word in words:
+        trial = (cur + " " + word).strip()
+        if draw.textlength(trial, font=f_brand) <= (w - 150):
+            cur = trial
+        else:
+            if cur:
+                lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    y_text = 305
+    for ln in lines[:2]:
+        draw.text((72, y_text), ln, font=f_brand, fill=(255, 255, 255))
+        y_text += 78
+
+    # Dates
+    dates = f"{row.get('start_date', '')}  —  {row.get('end_date', '')}"
+    draw.text((76, h - 185), dates, font=f_meta, fill=(231, 229, 228))
+
+    # Bottom feature pills
+    px = 72
+    if row.get("walk_in_ok"):
+        label = "WALK-IN OK"
+        pw = int(draw.textlength(label, font=f_pill)) + 36
+        draw.rounded_rectangle([px, h - 130, px + pw, h - 82], radius=24, fill=(16, 185, 129))
+        draw.text((px + 18, h - 118), label, font=f_pill, fill=(255, 255, 255))
+        px += pw + 14
+    if row.get("free_gift"):
+        label = "FREE GIFT"
+        pw = int(draw.textlength(label, font=f_pill)) + 36
+        draw.rounded_rectangle([px, h - 130, px + pw, h - 82], radius=24, fill=(232, 74, 39))
+        draw.text((px + 18, h - 118), label, font=f_pill, fill=(255, 255, 255))
+
+    # Bottom-right watermark
+    wm = "seoulpoppass.com"
+    ww = draw.textlength(wm, font=f_pill)
+    draw.text((w - 72 - ww, h - 116), wm, font=f_pill, fill=(214, 211, 209))
+
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=86, optimize=True)
+    return buf.getvalue()
+
+
+def upload_card_to_supabase(slug: str, image_bytes: bytes):
+    obj_path = f"{slug}.jpg"
+    upload_url = f"{SUPABASE_URL}/storage/v1/object/popup-images/{obj_path}"
+    req = urllib.request.Request(
+        upload_url,
+        data=image_bytes,
+        method="POST",
+        headers={
+            "apikey": SUPABASE_SECRET_KEY,
+            "Authorization": f"Bearer {SUPABASE_SECRET_KEY}",
+            "Content-Type": "image/jpeg",
+            "x-upsert": "true",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        resp.read()
+    return f"{SUPABASE_URL}/storage/v1/object/public/popup-images/{obj_path}"
+
+
+def build_default_affiliates(area: str) -> list:
+    aff = []
+    if AFF_LINK_ESIM:
+        aff.append({"label": "Korea eSIM Data", "url": AFF_LINK_ESIM, "tag": f"esim_{area}"})
+    if AFF_LINK_CREATRIP:
+        aff.append({"label": "Book Nearby Beauty/Studio", "url": AFF_LINK_CREATRIP, "tag": f"creatrip_{area}"})
+    if AFF_LINK_KLOOK:
+        aff.append({"label": "Seoul Passes & Tours", "url": AFF_LINK_KLOOK, "tag": f"klook_{area}"})
+    return aff
+
+
 def insert_draft(parsed: dict):
     addr_ko = str(parsed.get("address_ko") or "").strip()
     encoded = urllib.parse.quote(addr_ko)
@@ -212,9 +380,18 @@ def insert_draft(parsed: dict):
         "content_en": parsed.get("content_en") or {},
         "content_jp": parsed.get("content_jp") or {},
         "content_kr": parsed.get("content_kr") or {},
+        "affiliates": build_default_affiliates(area),
         "confidence_flags": parsed.get("confidence_flags") or [],
         "status": "draft",
     }
+
+    if HAS_PIL and row["slug"]:
+        try:
+            jpg = generate_editorial_card_bytes(row)
+            row["image_url"] = upload_card_to_supabase(row["slug"], jpg)
+            print(f"[IMG] Uploaded editorial card: {row['slug']}.jpg")
+        except Exception as exc:
+            print(f"[WARN] Editorial image upload failed for {row['slug']}: {exc}")
 
     url = f"{SUPABASE_URL}/rest/v1/popups"
     http_json(
