@@ -244,6 +244,29 @@
           </div>
         </div>
 
+        <!-- Foreigner Helper Tools: Show to Staff + Concierge Booking Help -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="openStaffCardBtn" type="button" class="text-left p-4 rounded-xl border border-stone-200 bg-stone-900 text-white hover:bg-stone-800 transition-colors flex items-start gap-3">
+            <span class="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+              <i data-lucide="message-square-text" class="w-4 h-4 text-white"></i>
+            </span>
+            <div>
+              <div id="staffBtnTitle" class="text-xs font-extrabold leading-snug">Show to Staff (KR Card)</div>
+              <div id="staffBtnSub" class="text-[11px] text-stone-300 mt-0.5 leading-snug">Big Korean phrases for waitlist, tax-free &amp; gifts</div>
+            </div>
+          </button>
+
+          <button id="openConciergeBtn" type="button" class="text-left p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-950 hover:bg-emerald-100/70 transition-colors flex items-start gap-3">
+            <span class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+            </span>
+            <div>
+              <div id="conciergeBtnTitle" class="text-xs font-extrabold leading-snug">Need Help Booking?</div>
+              <div id="conciergeBtnSub" class="text-[11px] text-emerald-800 mt-0.5 leading-snug">No Korean phone? Request 1:1 SPP concierge help</div>
+            </div>
+          </button>
+        </div>
+
         <!-- QR Pass & Affiliates -->
         <div class="border border-orange-200 bg-orange-50/50 rounded-xl p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
@@ -313,6 +336,112 @@
     </div>
   </div>
 
+  <!-- Show to Staff (Korean Communication Card) Modal -->
+  <div id="staffCardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div class="modal-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl p-5 sm:p-6 relative">
+      <button id="closeStaffCardBtn" type="button" aria-label="Close" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stone-100 text-stone-700 flex items-center justify-center hover:bg-stone-200">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="inline-flex items-center gap-1.5 text-xs font-bold text-stone-700 bg-stone-100 px-2.5 py-1 rounded-full mb-3">
+        <i data-lucide="languages" class="w-3.5 h-3.5 text-[#E84A27]"></i>
+        <span id="staffModalTag">Show this screen to store staff</span>
+      </div>
+
+      <div class="flex gap-1.5 mb-4" id="staffTabs">
+        <button type="button" data-phrase="waitlist" class="staff-tab flex-1 py-2 px-2 rounded-xl text-xs font-bold transition-colors">Waitlist</button>
+        <button type="button" data-phrase="taxfree" class="staff-tab flex-1 py-2 px-2 rounded-xl text-xs font-bold transition-colors">Tax Refund</button>
+        <button type="button" data-phrase="gift" class="staff-tab flex-1 py-2 px-2 rounded-xl text-xs font-bold transition-colors">Free Gift</button>
+      </div>
+
+      <div class="bg-stone-950 text-white rounded-2xl p-6 sm:p-7 text-center space-y-4">
+        <div class="text-[11px] font-bold uppercase tracking-widest text-orange-400">PLEASE READ · 한국어 안내</div>
+        <p id="staffKoreanText" class="text-xl sm:text-2xl font-extrabold leading-relaxed tracking-tight break-keep"></p>
+        <div class="pt-3 border-t border-white/15">
+          <p id="staffMeaningText" class="text-xs text-stone-300 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between gap-2 text-[11px] text-stone-500">
+        <span id="staffBrandNote" class="font-semibold text-stone-700 truncate"></span>
+        <button id="copyKoreanPhraseBtn" type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy KR
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SPP 1:1 Concierge Booking Help Modal -->
+  <div id="conciergeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="modal-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 relative my-auto">
+      <button id="closeConciergeBtn" type="button" aria-label="Close" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stone-100 text-stone-700 flex items-center justify-center hover:bg-stone-200">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+          <i data-lucide="calendar-check-2" class="w-3.5 h-3.5"></i>
+          <span>SPP 1:1 Booking Concierge</span>
+        </span>
+        <span id="conciergeBetaBadge" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#E84A27] bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full">
+          Free Beta · Reg. $5–$8
+        </span>
+      </div>
+      <h3 id="conciergeTitle" class="text-lg font-extrabold text-stone-900">Need Help Booking Without a Korean Phone?</h3>
+      <p id="conciergeDesc" class="text-xs text-stone-600 mt-1 leading-relaxed">
+        We check guest-friendly reservation options and reply by email within 12 hours. (General pop-ups &amp; experiences only; ID-locked concert tickets excluded.)
+      </p>
+
+      <div class="mt-3 px-3 py-2 rounded-xl bg-stone-100 text-xs font-bold text-stone-800 flex items-center justify-between">
+        <span id="conciergePopupName" class="truncate"></span>
+        <span class="text-[10px] text-stone-500 shrink-0 ml-2">Selected Pop-Up</span>
+      </div>
+
+      <form id="conciergeForm" class="mt-4 space-y-3">
+        <div>
+          <label for="cgEmail" class="block text-xs font-bold text-stone-700 mb-1" id="cgEmailLabel">Your Email</label>
+          <input id="cgEmail" type="email" required placeholder="traveler@example.com" class="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-emerald-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="cgDate" class="block text-xs font-bold text-stone-700 mb-1" id="cgDateLabel">Preferred Date</label>
+            <input id="cgDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-emerald-600" />
+          </div>
+          <div>
+            <label for="cgParty" class="block text-xs font-bold text-stone-700 mb-1" id="cgPartyLabel">Guests</label>
+            <select id="cgParty" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-emerald-600">
+              <option value="1">1 guest</option>
+              <option value="2" selected>2 guests</option>
+              <option value="3">3 guests</option>
+              <option value="4">4+ guests</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="cgTime" class="block text-xs font-bold text-stone-700 mb-1" id="cgTimeLabel">Preferred Time Window</label>
+          <select id="cgTime" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-emerald-600">
+            <option value="Morning (11:00 - 13:00)">Morning (11:00 – 13:00)</option>
+            <option value="Afternoon (13:00 - 17:00)">Afternoon (13:00 – 17:00)</option>
+            <option value="Evening (17:00 - 20:00)">Evening (17:00 – 20:00)</option>
+          </select>
+        </div>
+        <div>
+          <label for="cgNotes" class="block text-xs font-bold text-stone-700 mb-1" id="cgNotesLabel">Notes (optional)</label>
+          <input id="cgNotes" type="text" placeholder="Backup time, name on passport, etc." class="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-emerald-600" />
+        </div>
+        <div id="cgBetaNote" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 leading-relaxed">
+          Free during early beta (regular fee: $5–$8 per booking). Limited to 5 free requests per day. We confirm your visit by email before booking.
+        </div>
+        <button type="submit" id="cgSubmitBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition-colors">
+          Request Free Beta Help
+        </button>
+      </form>
+
+      <div id="cgSuccess" class="hidden mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+        <div class="font-bold flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> <span id="cgSuccessTitle">Request Received!</span></div>
+        <p id="cgSuccessBody"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-stone-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
 
@@ -378,7 +507,19 @@
         nlDesc: 'Tell us when you are visiting Seoul. We send only the top 5 pop-ups open during your trip.',
         nlSubmit: 'Subscribe Free',
         savedToast: 'Saved to your SPP list!',
-        removedToast: 'Removed from Saved'
+        removedToast: 'Removed from Saved',
+        staffBtnTitle: 'Show to Staff (KR Card)',
+        staffBtnSub: 'Big Korean phrases for waitlist, tax-free & gifts',
+        conciergeBtnTitle: 'Need Help Booking?',
+        conciergeBtnSub: 'Free beta (reg. $5–$8) · 5 requests/day',
+        staffModalTag: 'Show this screen to store staff',
+        staffTabs: { waitlist: 'Waitlist', taxfree: 'Tax Refund', gift: 'Free Gift' },
+        conciergeTitle: 'Need Help Booking Without a Korean Phone?',
+        conciergeBetaBadge: 'Free Beta · Reg. $5–$8',
+        conciergeDesc: 'We check guest-friendly reservation options and reply by email within 12 hours. (General pop-ups only; ID-locked concert tickets excluded.)',
+        cgBetaNote: 'Free during early beta (regular fee: $5–$8 per booking). Limited to 5 free requests per day. We confirm by email before booking.',
+        cgSubmit: 'Request Free Beta Help',
+        cgSuccessTitle: 'Concierge Request Received!'
       },
       jp: {
         headerSub: '韓国の電話番号なしでOK',
@@ -414,7 +555,19 @@
         nlDesc: '旅行日程を選ぶだけで、滞在中に開催中の人気ポップアップ5選をメールでお送りします。',
         nlSubmit: '無料で登録する',
         savedToast: 'SPPリストに保存しました',
-        removedToast: '保存リストから削除しました'
+        removedToast: '保存リストから削除しました',
+        staffBtnTitle: 'スタッフに見せる (韓国語カード)',
+        staffBtnSub: '順番待ち・免税・無料ギフトを大きな韓国語で表示',
+        conciergeBtnTitle: '予約サポートを依頼',
+        conciergeBtnSub: '無料ベータ（通常$5–$8）・1日5件限定',
+        staffModalTag: 'この画面をスタッフに見せてください',
+        staffTabs: { waitlist: '順番待ち', taxfree: '免税', gift: '無料ギフト' },
+        conciergeTitle: '韓国の電話番号なしで予約サポート',
+        conciergeBetaBadge: '無料ベータ · 通常 $5–$8',
+        conciergeDesc: '予約可能な一般ポップアップの代行・案内可否を確認し、12時間以内にメールでご連絡します。（本人確認必須のコンサート等は対象外）',
+        cgBetaNote: '初期ベータ期間中は無料（通常料金：1件$5–$8）。1日5件限定で、メールで訪問意思を確認した後に予約サポートを進めます。',
+        cgSubmit: '無料ベータで申し込む',
+        cgSuccessTitle: 'リクエストを受け付けました！'
       },
       kr: {
         headerSub: '방한 외국인 특화 팝업 가이드',
@@ -450,7 +603,19 @@
         nlDesc: '방문 예정 주간을 선택하면 해당 기간에 열리는 외국인 친화 팝업 5곳을 보내드립니다.',
         nlSubmit: '무료 구독하기',
         savedToast: 'SPP 찜한 목록에 저장했습니다',
-        removedToast: '찜한 목록에서 제거했습니다'
+        removedToast: '찜한 목록에서 제거했습니다',
+        staffBtnTitle: '직원에게 보여주기 (한국어 카드)',
+        staffBtnSub: '현장 웨이팅·면세·무료 증정품 문의용 큰 화면',
+        conciergeBtnTitle: '한국 번호 없이 예약 도움받기',
+        conciergeBtnSub: '무료 베타(정상가 $5–$8) · 일 5건 한정',
+        staffModalTag: '매장 직원에게 이 화면을 보여 주세요',
+        staffTabs: { waitlist: '현장 웨이팅', taxfree: '즉시 면세', gift: '무료 증정' },
+        conciergeTitle: '한국 번호 없이 팝업 예약 도움받기',
+        conciergeBetaBadge: '무료 베타 · 정상가 $5–$8',
+        conciergeDesc: '외국인 예약 가능 여부와 대행 옵션을 확인해 12시간 이내 이메일로 안내해 드립니다. (실명제 콘서트·팬미팅 제외)',
+        cgBetaNote: '초기 베타 기간 무료 진행(정상가 건당 $5–$8). 하루 선착순 5건 한정이며, 이메일로 방문 의사를 확인한 뒤 예약을 도와드립니다.',
+        cgSubmit: '무료 베타로 신청하기',
+        cgSuccessTitle: '예약 도움 신청이 접수되었습니다!'
       }
     };
 
@@ -1029,6 +1194,161 @@
         btn.textContent = origText;
       }
     });
+
+    const STAFF_PHRASES = {
+      waitlist: {
+        kr: '안녕하세요! 외국인 여행객이라 한국 휴대폰 번호가 없습니다. 이메일이나 여권 이름으로 현장 웨이팅 등록이 가능할까요?',
+        en: 'Hello! I am a foreign visitor without a Korean phone number. Could I register for the on-site waitlist using my email or passport name?',
+        jp: 'こんにちは！外国人旅行者で韓国の電話番号がありません。メールまたはパスポート名で現地ウェイティング登録は可能ですか？'
+      },
+      taxfree: {
+        kr: '안녕하세요! 외국인 여행객이고 여권을 가지고 있습니다. 여기서 즉시 면세(Tax Refund)가 가능할까요?',
+        en: 'Hello! I am a foreign visitor with my passport. Is instant tax refund available here?',
+        jp: 'こんにちは！外国人旅行者でパスポートを持っています。こちらで即時免税（Tax Refund）は可能ですか？'
+      },
+      gift: {
+        kr: '안녕하세요! 무료 증정품(사은품) 이벤트에 참여하고 싶습니다. 어떻게 하면 받을 수 있을까요?',
+        en: 'Hello! I would love to join the free gift event. Could you show me how to participate?',
+        jp: 'こんにちは！無料ギフトイベントに参加したいです。参加方法を教えていただけますか？'
+      }
+    };
+    let activeStaffPhrase = 'waitlist';
+
+    function updateHelperLabels() {
+      const t = UI_TEXT[state.lang];
+      document.getElementById('staffBtnTitle').textContent = t.staffBtnTitle;
+      document.getElementById('staffBtnSub').textContent = t.staffBtnSub;
+      document.getElementById('conciergeBtnTitle').textContent = t.conciergeBtnTitle;
+      document.getElementById('conciergeBtnSub').textContent = t.conciergeBtnSub;
+      document.getElementById('staffModalTag').textContent = t.staffModalTag;
+      document.getElementById('conciergeTitle').textContent = t.conciergeTitle;
+      document.getElementById('conciergeBetaBadge').textContent = t.conciergeBetaBadge;
+      document.getElementById('conciergeDesc').textContent = t.conciergeDesc;
+      document.getElementById('cgBetaNote').textContent = t.cgBetaNote;
+      document.getElementById('cgSubmitBtn').textContent = t.cgSubmit;
+      document.getElementById('cgSuccessTitle').textContent = t.cgSuccessTitle;
+      document.querySelectorAll('.staff-tab').forEach(btn => {
+        const key = btn.dataset.phrase;
+        btn.textContent = t.staffTabs[key] || key;
+      });
+    }
+
+    function renderStaffPhrase() {
+      const p = STAFF_PHRASES[activeStaffPhrase] || STAFF_PHRASES.waitlist;
+      document.getElementById('staffKoreanText').textContent = p.kr;
+      document.getElementById('staffMeaningText').textContent = state.lang === 'jp' ? p.jp : p.en;
+      document.querySelectorAll('.staff-tab').forEach(btn => {
+        const active = btn.dataset.phrase === activeStaffPhrase;
+        btn.className = `staff-tab flex-1 py-2 px-2 rounded-xl text-xs font-bold transition-colors ${
+          active ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+        }`;
+      });
+    }
+
+    function openStaffCard() {
+      const active = popups.find(item => String(item.id) === String(state.activePopupId));
+      document.getElementById('staffBrandNote').textContent = active ? `${active.brand_name} · ${active.address_ko || ''}` : 'SeoulPopPass (SPP)';
+      updateHelperLabels();
+      renderStaffPhrase();
+      const modal = document.getElementById('staffCardModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeStaffCard() {
+      const modal = document.getElementById('staffCardModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openConciergeModal() {
+      const active = popups.find(item => String(item.id) === String(state.activePopupId));
+      const name = active ? `${active.brand_name} (${getLocalizedContent(active).title})` : 'Seoul Pop-Up';
+      document.getElementById('conciergePopupName').textContent = name;
+      document.getElementById('cgDate').min = new Date().toISOString().slice(0, 10);
+      document.getElementById('cgSuccess').classList.add('hidden');
+      document.getElementById('conciergeForm').classList.remove('hidden');
+      updateHelperLabels();
+      const modal = document.getElementById('conciergeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeConciergeModal() {
+      const modal = document.getElementById('conciergeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('openStaffCardBtn').addEventListener('click', openStaffCard);
+    document.getElementById('closeStaffCardBtn').addEventListener('click', closeStaffCard);
+    document.getElementById('staffCardModal').addEventListener('click', (e) => { if (e.target.id === 'staffCardModal') closeStaffCard(); });
+    document.getElementById('staffTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.staff-tab');
+      if (!btn) return;
+      activeStaffPhrase = btn.dataset.phrase;
+      renderStaffPhrase();
+    });
+    document.getElementById('copyKoreanPhraseBtn').addEventListener('click', () => {
+      const txt = document.getElementById('staffKoreanText').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast('Copied Korean phrase!')).catch(() => fallbackCopy(txt));
+      } else {
+        fallbackCopy(txt);
+      }
+    });
+
+    document.getElementById('openConciergeBtn').addEventListener('click', openConciergeModal);
+    document.getElementById('closeConciergeBtn').addEventListener('click', closeConciergeModal);
+    document.getElementById('conciergeModal').addEventListener('click', (e) => { if (e.target.id === 'conciergeModal') closeConciergeModal(); });
+
+    document.getElementById('conciergeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const active = popups.find(item => String(item.id) === String(state.activePopupId));
+      const email = document.getElementById('cgEmail').value.trim();
+      const preferredDate = document.getElementById('cgDate').value;
+      const preferredTime = document.getElementById('cgTime').value;
+      const partySize = parseInt(document.getElementById('cgParty').value, 10) || 2;
+      const notes = document.getElementById('cgNotes').value.trim();
+      const btn = document.getElementById('cgSubmitBtn');
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      try {
+        if (sb) {
+          const { error } = await sb.from('concierge_requests').insert([{
+            popup_id: active ? active.id : null,
+            brand_name: active ? active.brand_name : 'Unknown Pop-Up',
+            email,
+            lang: state.lang,
+            preferred_date: preferredDate,
+            preferred_time: preferredTime,
+            party_size: partySize,
+            notes
+          }]);
+          if (error) throw error;
+        }
+        document.getElementById('conciergeForm').classList.add('hidden');
+        document.getElementById('cgSuccess').classList.remove('hidden');
+        document.getElementById('cgSuccessBody').textContent = `${email} · ${preferredDate} (${preferredTime}, ${partySize} guests). We will email you within 12 hours.`;
+        lucide.createIcons();
+      } catch (err) {
+        showToast('Could not submit request. Check concierge_requests table.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    // Ensure helper labels sync on language switch
+    const _origRenderStaticText = renderStaticText;
+    renderStaticText = function() {
+      _origRenderStaticText();
+      updateHelperLabels();
+    };
 
     // Boot
     renderStaticText();
