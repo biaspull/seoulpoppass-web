@@ -1,0 +1,48 @@
+name: Send 30-Min Booking Alerts
+
+on:
+  workflow_dispatch:
+    inputs:
+      brand_name:
+        description: "Pop-up brand name (e.g. Knotted Donut)"
+        required: true
+        type: string
+      booking_url:
+        description: "Direct booking page URL"
+        required: true
+        type: string
+      open_time_kst:
+        description: "Booking open time in KST (e.g. Dec 26, 12:00)"
+        required: true
+        default: "Today 12:00"
+        type: string
+      dry_run:
+        description: "Preview recipients only without sending emails"
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  send-alerts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run 30-min booking alert sender
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BRAND_NAME: ${{ inputs.brand_name }}
+          BOOKING_URL: ${{ inputs.booking_url }}
+          OPEN_TIME_KST: ${{ inputs.open_time_kst }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 scripts/send_booking_alerts.py
