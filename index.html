@@ -104,6 +104,16 @@
           <i data-lucide="mail" class="w-4 h-4"></i>
           <span id="heroCta">Get Thursday Pop-Up Pass</span>
         </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="openRouteHeroBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 text-xs font-bold hover:border-stone-400 hover:bg-stone-100 transition-colors">
+            <i data-lucide="route" class="w-3.5 h-3.5 text-[#E84A27]"></i>
+            <span id="heroRouteBtn">Half-Day Route</span>
+          </button>
+          <a href="#survivalKit" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-800 text-xs font-bold hover:border-stone-400 hover:bg-stone-100 transition-colors">
+            <i data-lucide="compass" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span id="heroKitBtn">1-Min Survival Kit</span>
+          </a>
+        </div>
         <div id="heroMetric" class="text-[11px] text-stone-500 text-center md:text-right font-medium">
           seoulpoppass.com · Free weekly digest
         </div>
@@ -140,8 +150,26 @@
     </div>
   </div>
 
+  <!-- Saved Half-Day Route Banner (visible when user has saved 1+ pop-ups) -->
+  <div id="savedRouteBanner" class="hidden max-w-5xl w-full mx-auto px-4 sm:px-6 pb-3">
+    <div class="bg-stone-900 text-white rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-sm">
+      <div class="flex items-center gap-2.5 text-xs">
+        <span class="w-7 h-7 rounded-lg bg-[#E84A27] flex items-center justify-center shrink-0">
+          <i data-lucide="route" class="w-4 h-4 text-white"></i>
+        </span>
+        <div>
+          <div id="routeBannerTitle" class="font-bold text-white">Build your Half-Day Walking Route</div>
+          <div id="routeBannerSub" class="text-[11px] text-stone-300">Auto-ordered to minimize waiting lines + Google Maps link</div>
+        </div>
+      </div>
+      <button id="openRouteBannerBtn" type="button" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-stone-900 text-xs font-extrabold hover:bg-orange-50 transition-colors">
+        Generate Route →
+      </button>
+    </div>
+  </div>
+
   <!-- Main Card Grid -->
-  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-16 flex-1">
+  <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-12 flex-1">
     <div id="loadingGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5 hidden">
       <div class="bg-white border border-stone-200 rounded-2xl overflow-hidden"><div class="aspect-[4/3] skeleton"></div><div class="p-5 space-y-2.5"><div class="h-3 w-24 skeleton rounded"></div><div class="h-5 w-3/4 skeleton rounded"></div><div class="h-3 w-full skeleton rounded"></div></div></div>
       <div class="bg-white border border-stone-200 rounded-2xl overflow-hidden"><div class="aspect-[4/3] skeleton"></div><div class="p-5 space-y-2.5"><div class="h-3 w-24 skeleton rounded"></div><div class="h-5 w-2/3 skeleton rounded"></div><div class="h-3 w-full skeleton rounded"></div></div></div>
@@ -156,6 +184,32 @@
       <button id="emptyResetBtn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-[#E84A27] transition-colors">Show all pop-ups</button>
     </div>
   </main>
+
+  <!-- Feature 5: Seoul Pop-Up Survival Kit (1-Min Guide, SEO-friendly) -->
+  <section id="survivalKit" class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-14 scroll-mt-20">
+    <div class="bg-white border border-stone-200/90 rounded-2xl p-5 sm:p-7 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold mb-2">
+            <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+            <span id="kitBadge">Seoul Pop-Up Survival Kit · 1-Min Guide</span>
+          </div>
+          <h2 id="kitTitle" class="text-xl sm:text-2xl font-extrabold tracking-tight text-stone-900">
+            4 Things Foreign Travelers Should Know Before Going
+          </h2>
+          <p id="kitSub" class="text-xs sm:text-sm text-stone-600 mt-1">
+            Skip the confusion with Korean waitlist apps, tax-free rules, and payment methods.
+          </p>
+        </div>
+        <button id="kitOpenStaffDemoBtn" type="button" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-[#E84A27] transition-colors">
+          <i data-lucide="message-square-text" class="w-3.5 h-3.5"></i>
+          <span id="kitStaffCta">Try Korean Staff Card</span>
+        </button>
+      </div>
+
+      <div id="kitCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+    </div>
+  </section>
 
   <!-- Footer -->
   <footer class="border-t border-stone-200 bg-white mt-auto">
@@ -262,10 +316,24 @@
             </span>
             <div>
               <div id="conciergeBtnTitle" class="text-xs font-extrabold leading-snug">Need Help Booking?</div>
-              <div id="conciergeBtnSub" class="text-[11px] text-emerald-800 mt-0.5 leading-snug">No Korean phone? Request 1:1 SPP concierge help</div>
+              <div id="conciergeBtnSub" class="text-[11px] text-emerald-800 mt-0.5 leading-snug">Free beta (reg. $5–$8) · 5 requests/day</div>
             </div>
           </button>
         </div>
+
+        <!-- Feature 4: 30-Min Pre-Booking Open Alert -->
+        <button id="openAlertBtn" type="button" class="w-full text-left p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-950 hover:bg-amber-100/70 transition-colors flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <div id="alertBtnTitle" class="text-xs font-extrabold leading-snug">30-Min Pre-Booking Open Alert</div>
+              <div id="alertBtnSub" class="text-[11px] text-amber-800 mt-0.5 leading-snug">Popular slots sell out in 5 min · Get notified 30 min early</div>
+            </div>
+          </div>
+          <span id="alertBtnTag" class="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-[11px] font-extrabold text-amber-900">Notify Me</span>
+        </button>
 
         <!-- QR Pass & Affiliates -->
         <div class="border border-orange-200 bg-orange-50/50 rounded-xl p-4 space-y-3">
@@ -442,6 +510,73 @@
     </div>
   </div>
 
+  <!-- Feature 3: Half-Day Walking Route Modal -->
+  <div id="routeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="modal-enter bg-white w-full max-w-lg rounded-2xl shadow-2xl p-6 relative my-auto">
+      <button id="closeRouteBtn" type="button" aria-label="Close" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stone-100 text-stone-700 flex items-center justify-center hover:bg-stone-200">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="inline-flex items-center gap-1.5 text-xs font-bold text-[#E84A27] bg-orange-50 px-2.5 py-1 rounded-full mb-2.5">
+        <i data-lucide="route" class="w-3.5 h-3.5"></i>
+        <span>SPP Half-Day Walking Route</span>
+      </div>
+      <h3 id="routeModalTitle" class="text-lg font-extrabold text-stone-900">Your Optimized Pop-Up Route</h3>
+      <p id="routeModalDesc" class="text-xs text-stone-600 mt-1 leading-relaxed">
+        Ordered by district and line-wait priority so you spend less time waiting and more time exploring.
+      </p>
+
+      <div id="routeStopsList" class="mt-4 space-y-2.5 max-h-[50vh] overflow-y-auto pr-1"></div>
+
+      <div id="routeActions" class="mt-4 pt-4 border-t border-stone-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <a id="routeGoogleMapsBtn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 transition-colors">
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span id="routeMapsLabel">Open Walking Route in Google Maps</span>
+        </a>
+        <button id="copyRouteBtn" type="button" class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-stone-300 bg-white text-stone-800 text-xs font-bold hover:bg-stone-50 transition-colors">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          <span id="routeCopyLabel">Copy Shareable Itinerary</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature 4: 30-Min Pre-Booking Open Alert Modal -->
+  <div id="alertModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="modal-enter bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 relative my-auto">
+      <button id="closeAlertBtn" type="button" aria-label="Close" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-stone-100 text-stone-700 flex items-center justify-center hover:bg-stone-200">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full mb-2.5">
+        <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+        <span>Free · 30-Min Early Alert</span>
+      </div>
+      <h3 id="alertModalTitle" class="text-lg font-extrabold text-stone-900">Get Alerted 30 Min Before Booking Opens</h3>
+      <p id="alertModalDesc" class="text-xs text-stone-600 mt-1 leading-relaxed">
+        Hot K-Pop &amp; The Hyundai pop-ups often sell out in 5 minutes. We send a direct email link 30 minutes before new reservation slots open.
+      </p>
+
+      <div class="mt-3 px-3 py-2 rounded-xl bg-stone-100 text-xs font-bold text-stone-800 flex items-center justify-between">
+        <span id="alertPopupName" class="truncate"></span>
+        <span class="text-[10px] text-stone-500 shrink-0 ml-2">Alert Target</span>
+      </div>
+
+      <form id="alertForm" class="mt-4 space-y-3">
+        <div>
+          <label for="alertEmail" class="block text-xs font-bold text-stone-700 mb-1" id="alertEmailLabel">Your Email</label>
+          <input id="alertEmail" type="email" required placeholder="traveler@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-amber-500" />
+        </div>
+        <button type="submit" id="alertSubmitBtn" class="w-full py-2.5 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition-colors">
+          Set 30-Min Early Alert (Free)
+        </button>
+      </form>
+
+      <div id="alertSuccess" class="hidden mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+        <div class="font-bold flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> <span id="alertSuccessTitle">30-Min Alert Set!</span></div>
+        <p id="alertSuccessBody"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-stone-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
 
@@ -519,7 +654,39 @@
         conciergeDesc: 'We check guest-friendly reservation options and reply by email within 12 hours. (General pop-ups only; ID-locked concert tickets excluded.)',
         cgBetaNote: 'Free during early beta (regular fee: $5–$8 per booking). Limited to 5 free requests per day. We confirm by email before booking.',
         cgSubmit: 'Request Free Beta Help',
-        cgSuccessTitle: 'Concierge Request Received!'
+        cgSuccessTitle: 'Concierge Request Received!',
+        heroRouteBtn: 'Half-Day Route',
+        heroKitBtn: '1-Min Survival Kit',
+        routeBannerTitle: (n) => `${n} Saved · Build Your Half-Day Walking Route`,
+        routeBannerSub: 'Auto-ordered by area & shortest wait time + Google Maps link',
+        routeBannerCta: 'Generate Route →',
+        routeModalTitle: 'Your Optimized Half-Day Pop-Up Route',
+        routeModalDesc: 'Grouped by area with high-demand & free-gift pop-ups first so you beat the weekend lines.',
+        routeDemoNote: 'Tip: Tap the heart icon on 2–5 pop-ups to customize this route. Showing a starter route from current pop-ups:',
+        routeMapsLabel: 'Open in Google Maps',
+        routeCopyLabel: 'Copy Itinerary',
+        routeCopiedToast: 'Half-day route copied!',
+        routeTipOpen: 'Go first at opening (shortest line)',
+        routeTipWalkin: 'Walk-in friendly stop',
+        routeTipFood: 'Great midday break stop',
+        alertBtnTitle: '30-Min Pre-Booking Open Alert',
+        alertBtnSub: 'Hot slots sell out in 5 min · Free email reminder 30 min early',
+        alertBtnTag: 'Notify Me',
+        alertModalTitle: 'Get Alerted 30 Min Before Booking Opens',
+        alertModalDesc: 'Hot K-Pop & The Hyundai pop-ups often sell out in 5 minutes. We email you the direct link 30 minutes before slots open.',
+        alertSubmit: 'Set 30-Min Early Alert (Free)',
+        alertSuccessTitle: '30-Min Alert Activated!',
+        alertSuccessBody: (em, brand) => `We will email ${em} 30 minutes before new reservation slots open for ${brand}.`,
+        kitBadge: 'Seoul Pop-Up Survival Kit · 1-Min Guide',
+        kitTitle: '4 Things Foreign Travelers Should Know Before Going',
+        kitSub: 'Skip the stress of Korean waitlist apps, tax-free rules, and payment methods.',
+        kitStaffCta: 'Try Korean Staff Card',
+        kitCards: [
+          { icon: 'smartphone', color: 'bg-orange-50 text-[#E84A27]', title: '1. Waitlist Without a Korean Phone', body: 'Download CatchTable Global (sign up with email, no Korean phone needed). For tablet-only kiosks, show our Korean Staff Card to ask for email or passport waitlist registration.' },
+          { icon: 'receipt', color: 'bg-emerald-50 text-emerald-700', title: '2. Instant Tax Refund (Bring Passport)', body: 'Carry your physical passport (photos are not accepted). Purchases over ₩15,000 at participating pop-ups and The Hyundai Seoul qualify for instant or airport tax refund.' },
+          { icon: 'credit-card', color: 'bg-blue-50 text-blue-700', title: '3. Cards, WOWPASS & T-Money', body: 'Foreign Visa/Mastercard work at 95%+ of Seoul pop-ups (Apple Pay works at NFC terminals). Keep a T-Money or WOWPASS card for subways and small street booths.' },
+          { icon: 'clock', color: 'bg-amber-50 text-amber-700', title: '4. Beat the Seongsu & Weekend Lines', body: 'Most pop-ups open at 11:00 AM. Arrive 15 minutes early on Fri–Sun, visit K-Beauty/K-Pop free-gift booths first, and save cafe pop-ups for early afternoon.' }
+        ]
       },
       jp: {
         headerSub: '韓国の電話番号なしでOK',
@@ -567,7 +734,39 @@
         conciergeDesc: '予約可能な一般ポップアップの代行・案内可否を確認し、12時間以内にメールでご連絡します。（本人確認必須のコンサート等は対象外）',
         cgBetaNote: '初期ベータ期間中は無料（通常料金：1件$5–$8）。1日5件限定で、メールで訪問意思を確認した後に予約サポートを進めます。',
         cgSubmit: '無料ベータで申し込む',
-        cgSuccessTitle: 'リクエストを受け付けました！'
+        cgSuccessTitle: 'リクエストを受け付けました！',
+        heroRouteBtn: '半日ルート作成',
+        heroKitBtn: '1分攻略ガイド',
+        routeBannerTitle: (n) => `${n}件保存中 · 半日ウォーキングコースを作成`,
+        routeBannerSub: 'エリア別＆待ち時間が短い順に自動並べ替え＋Googleマップ連携',
+        routeBannerCta: 'コースを作成 →',
+        routeModalTitle: 'あなた専用の半日ポップアップコース',
+        routeModalDesc: 'エリアごとにまとめ、混雑しやすい要予約・無料ギフト系を前半に配置しました。',
+        routeDemoNote: 'ヒント：気になるポップアップの♡を押すと自分専用コースになります（現在はおすすめを表示中）：',
+        routeMapsLabel: 'Googleマップでルートを開く',
+        routeCopyLabel: '日程をコピー',
+        routeCopiedToast: '半日コースをコピーしました！',
+        routeTipOpen: 'オープン直後がおすすめ（待ち時間最小）',
+        routeTipWalkin: '当日入場OKスポット',
+        routeTipFood: '途中のカフェ休憩にぴったり',
+        alertBtnTitle: '予約開始 30分前アラート',
+        alertBtnSub: '人気ポップアップは5分で完売 · 無料メール通知を受け取る',
+        alertBtnTag: '通知登録',
+        alertModalTitle: '事前予約オープン30分前にメール通知',
+        alertModalDesc: 'ザ現代ソウルやK-Pop人気ポップアップの予約開始30分前に、直リンクをメールでお届けします。',
+        alertSubmit: '30分前アラートを無料で登録',
+        alertSuccessTitle: '30分前アラートを登録しました！',
+        alertSuccessBody: (em, brand) => `${brand}の予約開始30分前に ${em} へメールでお知らせします。`,
+        kitBadge: 'ソウルポップアップ攻略キット · 1分ガイド',
+        kitTitle: '行く前に知っておきたい4つのポイント',
+        kitSub: '韓国の順番待ちアプリ・免税・決済の戸惑いを1分で解消します。',
+        kitStaffCta: '韓国語カードを試す',
+        kitCards: [
+          { icon: 'smartphone', color: 'bg-orange-50 text-[#E84A27]', title: '1. 韓国番号なしで順番待ち', body: 'CatchTable Global（メール登録OK）を入れておくと安心です。店頭タブレットが韓国番号専用の場合は、SPPの「スタッフに見せるカード」でメール登録をお願いできます。' },
+          { icon: 'receipt', color: 'bg-emerald-50 text-emerald-700', title: '2. 即時免税（パスポート原本必須）', body: '写真ではなくパスポート原本をご持参ください。対象ポップアップやザ現代ソウルでは15,000ウォン以上の購入で即時免税または空港還付が受けられます。' },
+          { icon: 'credit-card', color: 'bg-blue-50 text-blue-700', title: '3. カード・WOWPASS・T-money', body: 'ソウルのポップアップの95%以上で海外Visa/Mastercardが使えます。地下鉄移動や一部屋台用にWOWPASSまたはT-moneyカードがあると便利です。' },
+          { icon: 'clock', color: 'bg-amber-50 text-amber-700', title: '4. 聖水・週末の行列回避コツ', body: '多くが11:00オープンです。金〜日は15分前到着がベスト。無料ギフト狙いのK-Beauty/K-Popを午前中に回り、カフェ系は午後に回すと効率的です。' }
+        ]
       },
       kr: {
         headerSub: '방한 외국인 특화 팝업 가이드',
@@ -615,7 +814,39 @@
         conciergeDesc: '외국인 예약 가능 여부와 대행 옵션을 확인해 12시간 이내 이메일로 안내해 드립니다. (실명제 콘서트·팬미팅 제외)',
         cgBetaNote: '초기 베타 기간 무료 진행(정상가 건당 $5–$8). 하루 선착순 5건 한정이며, 이메일로 방문 의사를 확인한 뒤 예약을 도와드립니다.',
         cgSubmit: '무료 베타로 신청하기',
-        cgSuccessTitle: '예약 도움 신청이 접수되었습니다!'
+        cgSuccessTitle: '예약 도움 신청이 접수되었습니다!',
+        heroRouteBtn: '반나절 코스',
+        heroKitBtn: '1분 생존 키트',
+        routeBannerTitle: (n) => `${n}곳 찜 완료 · 반나절 도보 코스 자동 생성`,
+        routeBannerSub: '권역·대기시간 최소화 순으로 자동 정렬 + 구글 지도 연동',
+        routeBannerCta: '코스 만들기 →',
+        routeModalTitle: '맞춤 반나절 팝업 도보 코스',
+        routeModalDesc: '같은 권역끼리 묶고, 대기 줄이 길어지는 예약·무료 증정 팝업을 오전 첫 타임에 배치했습니다.',
+        routeDemoNote: '팁: 원하는 팝업의 하트(♡)를 2~5곳 누르면 나만의 코스로 바뀝니다. (현재 추천 코스를 미리 보여드립니다.)',
+        routeMapsLabel: '구글 지도 도보 경로 열기',
+        routeCopyLabel: '코스 일정 복사',
+        routeCopiedToast: '반나절 코스를 복사했습니다!',
+        routeTipOpen: '오픈 직후 방문 추천 (대기 최소화)',
+        routeTipWalkin: '현장 입장 편한 스팟',
+        routeTipFood: '중간 카페·휴식 코스 추천',
+        alertBtnTitle: '사전예약 오픈 30분 전 알림',
+        alertBtnSub: '더현대·K-팝 인기 팝업 5분 컷 대비 · 무료 이메일 알림',
+        alertBtnTag: '알림 신청',
+        alertModalTitle: '사전예약 오픈 30분 전 알림 받기',
+        alertModalDesc: '인기 팝업은 예약 오픈 5분 만에 마감됩니다. 새 예약 슬롯이 열리기 30분 전에 이메일로 바로 알려드립니다.',
+        alertSubmit: '30분 전 무료 알림 받기',
+        alertSuccessTitle: '30분 전 알림 신청이 완료되었습니다!',
+        alertSuccessBody: (em, brand) => `${brand} 사전예약 오픈 30분 전에 ${em} 주소로 알림 메일을 보내드립니다.`,
+        kitBadge: '서울 팝업 생존 키트 · 1분 가이드',
+        kitTitle: '외국인 여행자가 가기 전 꼭 알아야 할 4가지',
+        kitSub: '웨이팅 앱·즉시 면세·결제 수단까지 현장에서 당황하지 않게 1분 정리.',
+        kitStaffCta: '한국어 소통 카드 미리보기',
+        kitCards: [
+          { icon: 'smartphone', color: 'bg-orange-50 text-[#E84A27]', title: '1. 한국 번호 없이 웨이팅 등록', body: 'CatchTable Global 앱(이메일 가입 가능)을 미리 설치하세요. 한국 번호 전용 태블릿 앞에서는 SPP 한국어 소통 카드로 이메일·여권 웨이팅을 요청할 수 있습니다.' },
+          { icon: 'receipt', color: 'bg-emerald-50 text-emerald-700', title: '2. 즉시 면세 (실물 여권 필수)', body: '여권 사진은 불가하며 실물 여권이 필요합니다. 참여 팝업 및 더현대 서울에서 15,000원 이상 구매 시 즉시 면세 또는 공항 환급이 가능합니다.' },
+          { icon: 'credit-card', color: 'bg-blue-50 text-blue-700', title: '3. 해외 카드·WOWPASS·티머니', body: '서울 팝업 95% 이상에서 해외 Visa/Mastercard가 결제됩니다. 지하철 이동과 소규모 부스용으로 WOWPASS나 티머니 카드를 함께 챙기세요.' },
+          { icon: 'clock', color: 'bg-amber-50 text-amber-700', title: '4. 성수·주말 대기 줄 피하는 법', body: '대부분 오전 11시에 오픈합니다. 금~일은 15분 전 도착해 K-뷰티·K-팝 무료 증정 부스를 먼저 돌고, 카페형 팝업은 오후에 방문하는 순서가 가장 덜 기다립니다.' }
+        ]
       }
     };
 
@@ -1343,11 +1574,244 @@
       }
     });
 
-    // Ensure helper labels sync on language switch
+    // --- Feature 3 (Half-Day Route), Feature 4 (30-Min Alert), Feature 5 (Survival Kit) ---
+    let currentRouteStops = [];
+
+    function renderSurvivalKit() {
+      const t = UI_TEXT[state.lang];
+      document.getElementById('kitBadge').textContent = t.kitBadge;
+      document.getElementById('kitTitle').textContent = t.kitTitle;
+      document.getElementById('kitSub').textContent = t.kitSub;
+      document.getElementById('kitStaffCta').textContent = t.kitStaffCta;
+      const grid = document.getElementById('kitCardsGrid');
+      grid.innerHTML = t.kitCards.map(c => `
+        <article class="p-4 rounded-xl border border-stone-200/80 bg-[#FAFAF8] flex items-start gap-3">
+          <span class="w-9 h-9 rounded-lg ${c.color} flex items-center justify-center shrink-0">
+            <i data-lucide="${c.icon}" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h3 class="text-sm font-extrabold text-stone-900">${escapeHtml(c.title)}</h3>
+            <p class="text-xs text-stone-600 mt-1 leading-relaxed">${escapeHtml(c.body)}</p>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function updateSavedRouteBanner() {
+      const t = UI_TEXT[state.lang];
+      const banner = document.getElementById('savedRouteBanner');
+      const count = state.savedIds.length;
+      if (count >= 1) {
+        banner.classList.remove('hidden');
+        document.getElementById('routeBannerTitle').textContent = t.routeBannerTitle(count);
+        document.getElementById('routeBannerSub').textContent = t.routeBannerSub;
+        document.getElementById('openRouteBannerBtn').textContent = t.routeBannerCta;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function buildOptimizedRoute() {
+      const savedList = popups.filter(p => state.savedIds.includes(String(p.id)));
+      const usingDemo = savedList.length === 0;
+      const source = usingDemo ? popups.slice(0, 4) : savedList.slice(0, 5);
+
+      // Group by area count descending so user stays in dominant area first
+      const areaFreq = {};
+      source.forEach(p => { areaFreq[p.area] = (areaFreq[p.area] || 0) + 1; });
+
+      const priorityScore = (p) => {
+        // Lower score = earlier in the morning (beat lines)
+        if (p.reservation_required) return 1;
+        if (p.category === 'k_pop' || p.category === 'k_beauty') return 2;
+        if (p.free_gift) return 3;
+        if (p.category === 'food') return 5;
+        return 4;
+      };
+
+      const ordered = [...source].sort((a, b) => {
+        const areaDiff = (areaFreq[b.area] || 0) - (areaFreq[a.area] || 0);
+        if (areaDiff !== 0) return areaDiff;
+        if (a.area !== b.area) return String(a.area).localeCompare(String(b.area));
+        return priorityScore(a) - priorityScore(b);
+      });
+
+      const slots = ['11:00', '12:00', '13:15', '14:30', '15:45'];
+      return {
+        usingDemo,
+        stops: ordered.map((p, idx) => ({
+          popup: p,
+          time: slots[idx] || '16:30',
+          tipType: idx === 0 || p.reservation_required ? 'open' : (p.category === 'food' ? 'food' : 'walkin')
+        }))
+      };
+    }
+
+    function openRouteModal() {
+      const t = UI_TEXT[state.lang];
+      const { usingDemo, stops } = buildOptimizedRoute();
+      currentRouteStops = stops;
+
+      document.getElementById('routeModalTitle').textContent = t.routeModalTitle;
+      document.getElementById('routeModalDesc').textContent = t.routeModalDesc;
+      document.getElementById('routeMapsLabel').textContent = t.routeMapsLabel;
+      document.getElementById('routeCopyLabel').textContent = t.routeCopyLabel;
+
+      const listEl = document.getElementById('routeStopsList');
+      const demoBanner = usingDemo
+        ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium">${escapeHtml(t.routeDemoNote)}</div>`
+        : '';
+
+      listEl.innerHTML = demoBanner + stops.map((s, i) => {
+        const p = s.popup;
+        const tipText = s.tipType === 'open' ? t.routeTipOpen : (s.tipType === 'food' ? t.routeTipFood : t.routeTipWalkin);
+        const areaLabel = t.areas[p.area] || p.area;
+        return `
+          <div class="p-3.5 rounded-xl border border-stone-200 bg-[#FAFAF8] flex items-start gap-3">
+            <div class="shrink-0 text-center">
+              <div class="w-7 h-7 rounded-full bg-stone-900 text-white text-xs font-extrabold flex items-center justify-center mx-auto">${i + 1}</div>
+              <div class="text-[10px] font-bold text-[#E84A27] mt-1">${s.time}</div>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-extrabold text-stone-900">${escapeHtml(p.brand_name)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-600">${escapeHtml(areaLabel)}</span>
+              </div>
+              <div class="text-[11px] text-stone-500 mt-0.5 truncate">${escapeHtml(p.address_ko || p.address_en || '')}</div>
+              <div class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mt-1">
+                <i data-lucide="sparkles" class="w-3 h-3"></i> ${escapeHtml(tipText)}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Build multi-stop Google Maps walking route link
+      const addrs = stops.map(s => s.popup.address_ko || s.popup.address_en || s.popup.brand_name).filter(Boolean);
+      const mapsBtn = document.getElementById('routeGoogleMapsBtn');
+      if (addrs.length >= 2) {
+        const origin = encodeURIComponent(addrs[0]);
+        const destination = encodeURIComponent(addrs[addrs.length - 1]);
+        const waypoints = addrs.length > 2 ? '&waypoints=' + encodeURIComponent(addrs.slice(1, -1).join('|')) : '';
+        mapsBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypoints}&travelmode=walking`;
+      } else if (addrs.length === 1) {
+        mapsBtn.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addrs[0])}`;
+      }
+
+      const modal = document.getElementById('routeModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeRouteModal() {
+      const modal = document.getElementById('routeModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openAlertModal() {
+      const t = UI_TEXT[state.lang];
+      const active = popups.find(item => String(item.id) === String(state.activePopupId));
+      const name = active ? `${active.brand_name} (${getLocalizedContent(active).title})` : 'Seoul Pop-Up';
+      document.getElementById('alertPopupName').textContent = name;
+      document.getElementById('alertModalTitle').textContent = t.alertModalTitle;
+      document.getElementById('alertModalDesc').textContent = t.alertModalDesc;
+      document.getElementById('alertSubmitBtn').textContent = t.alertSubmit;
+      document.getElementById('alertSuccess').classList.add('hidden');
+      document.getElementById('alertForm').classList.remove('hidden');
+      const modal = document.getElementById('alertModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeAlertModal() {
+      const modal = document.getElementById('alertModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('openRouteHeroBtn').addEventListener('click', openRouteModal);
+    document.getElementById('openRouteBannerBtn').addEventListener('click', openRouteModal);
+    document.getElementById('closeRouteBtn').addEventListener('click', closeRouteModal);
+    document.getElementById('routeModal').addEventListener('click', (e) => { if (e.target.id === 'routeModal') closeRouteModal(); });
+    document.getElementById('copyRouteBtn').addEventListener('click', () => {
+      const t = UI_TEXT[state.lang];
+      const lines = ['[SeoulPopPass Half-Day Pop-Up Route]'];
+      currentRouteStops.forEach((s, i) => {
+        lines.push(`${i + 1}. ${s.time} ${s.popup.brand_name} (${s.popup.address_ko || s.popup.address_en || ''})`);
+      });
+      lines.push('More Seoul pop-ups: https://seoulpoppass.com');
+      const txt = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast(t.routeCopiedToast)).catch(() => fallbackCopy(txt));
+      } else {
+        fallbackCopy(txt);
+      }
+    });
+
+    document.getElementById('kitOpenStaffDemoBtn').addEventListener('click', openStaffCard);
+
+    document.getElementById('openAlertBtn').addEventListener('click', openAlertModal);
+    document.getElementById('closeAlertBtn').addEventListener('click', closeAlertModal);
+    document.getElementById('alertModal').addEventListener('click', (e) => { if (e.target.id === 'alertModal') closeAlertModal(); });
+
+    document.getElementById('alertForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const t = UI_TEXT[state.lang];
+      const active = popups.find(item => String(item.id) === String(state.activePopupId));
+      const email = document.getElementById('alertEmail').value.trim();
+      const brandName = active ? active.brand_name : 'Seoul Pop-Up';
+      const btn = document.getElementById('alertSubmitBtn');
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      try {
+        if (sb) {
+          const { error } = await sb.from('booking_alerts').insert([{
+            popup_id: active ? String(active.id) : null,
+            brand_name: brandName,
+            email,
+            lang: state.lang
+          }]);
+          if (error) throw error;
+        }
+        document.getElementById('alertForm').classList.add('hidden');
+        document.getElementById('alertSuccess').classList.remove('hidden');
+        document.getElementById('alertSuccessTitle').textContent = t.alertSuccessTitle;
+        document.getElementById('alertSuccessBody').textContent = t.alertSuccessBody(email, brandName);
+        lucide.createIcons();
+      } catch (err) {
+        showToast('Could not save alert. Check booking_alerts table.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    // Hook into card render so saved route banner updates live
+    const _origRenderCards = renderCards;
+    renderCards = function() {
+      _origRenderCards();
+      updateSavedRouteBanner();
+    };
+
+    // Ensure helper labels & new features sync on language switch
     const _origRenderStaticText = renderStaticText;
     renderStaticText = function() {
       _origRenderStaticText();
       updateHelperLabels();
+      const t = UI_TEXT[state.lang];
+      document.getElementById('heroRouteBtn').textContent = t.heroRouteBtn;
+      document.getElementById('heroKitBtn').textContent = t.heroKitBtn;
+      document.getElementById('alertBtnTitle').textContent = t.alertBtnTitle;
+      document.getElementById('alertBtnSub').textContent = t.alertBtnSub;
+      document.getElementById('alertBtnTag').textContent = t.alertBtnTag;
+      renderSurvivalKit();
+      updateSavedRouteBanner();
+      lucide.createIcons();
     };
 
     // Boot
