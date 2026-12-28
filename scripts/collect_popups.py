@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -38,28 +39,61 @@ AFF_LINK_ESIM = os.environ.get("AFF_LINK_ESIM", "").strip()
 AFF_LINK_CREATRIP = os.environ.get("AFF_LINK_CREATRIP", "").strip()
 AFF_LINK_KLOOK = os.environ.get("AFF_LINK_KLOOK", "").strip()
 
+# 12 focused Seoul pop-up queries (News + Blog + Google News RSS)
 SEARCH_QUERIES = [
-    "성수 팝업스토어",
-    "더현대 서울 팝업",
-    "한남 팝업스토어",
-    "홍대 팝업스토어",
+    "성수 팝업스토어 오픈",
+    "성수동 팝업스토어",
+    "더현대 서울 팝업스토어",
+    "한남동 팝업스토어",
+    "홍대 팝업스토어 오픈",
+    "성수 뷰티 팝업",
+    "성수 패션 팝업",
+    "명동 팝업스토어",
+    "잠실 롯데월드몰 팝업",
+    "신세계 강남 팝업스토어",
+    "서울 K팝 팝업스토어",
+    "서울 팝업스토어 사전예약",
 ]
-MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "8"))
-TODAY_KST = (
-    datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)
-).strftime("%Y-%m-%d")
+
+GOOGLE_NEWS_QUERIES = [
+    "성수 팝업스토어 오픈",
+    "더현대 서울 팝업스토어",
+    "한남동 팝업스토어",
+    "홍대 팝업스토어",
+    "서울 팝업스토어 무료 증정",
+]
+
+MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "15"))
+MAX_CANDIDATES_TO_PARSE = int(os.environ.get("MAX_CANDIDATES_TO_PARSE", "45"))
+
+NOW_KST = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)
+TODAY_KST = NOW_KST.strftime("%Y-%m-%d")
+DEFAULT_END_KST = (NOW_KST + datetime.timedelta(days=14)).strftime("%Y-%m-%d")
+
+# Noise terms to skip before calling Gemini
+NOISE_KEYWORDS = ("주가", "실적", "매출", "임대료", "공실률", "분양", "채용", "인사", "상장")
+POPUP_HINTS = ("팝업", "pop-up", "popup", "스토어", "전시", "체험존", "플래그십")
+
+AREA_DEFAULT_ADDR = {
+    "seongsu": ("서울 성동구 성수동 (상세 주소 확인 필요)", "Seongsu-dong, Seongdong-gu, Seoul"),
+    "yeouido": ("서울 영등포구 여의대로 108 더현대 서울", "The Hyundai Seoul, 108 Yeoui-daero, Yeongdeungpo-gu, Seoul"),
+    "hannam": ("서울 용산구 한남동 (상세 주소 확인 필요)", "Hannam-dong, Yongsan-gu, Seoul"),
+    "hongdae": ("서울 마포구 홍대입구 일대 (상세 주소 확인 필요)", "Hongdae, Mapo-gu, Seoul"),
+    "other": ("서울시 (상세 주소 확인 필요)", "Seoul, South Korea"),
+}
 
 SYSTEM_PROMPT = (
     "You are a Seoul pop-up store editor for foreign tourists. "
-    "Analyze the given Korean news headline and summary. "
-    "If it is NOT about a specific upcoming or ongoing pop-up store in Seoul "
-    "(e.g., general trend article, past recap, earnings report, non-Seoul event, or missing dates), "
-    'return ONLY {"is_valid_popup": false}. '
-    "Otherwise, return ONLY valid JSON with is_valid_popup=true and EVERY field below populated "
-    "(do not return empty objects for foreigner_checks, content_en, content_jp, or content_kr). "
-    "Never guess unstated facts; use 'unknown' and 'Not announced yet' instead.\n\n"
-    'Required format: {"is_valid_popup":true,"slug":"brand-2026-12-22","brand_name":"Brand",'
-    '"area":"seongsu","category":"k_beauty","start_date":"2026-12-22","end_date":"2027-01-08",'
+    "Analyze the given Korean news/blog headline, summary, and excerpt. "
+    "Return {\"is_valid_popup\": false} ONLY if it is clearly NOT about a specific upcoming or ongoing pop-up store in Seoul "
+    "(e.g., general industry trend, real estate article, past recap already ended before today, or non-Seoul city like Busan/Daegu). "
+    "IMPORTANT: If it IS a real upcoming or ongoing Seoul pop-up store, DO NOT reject it just because the exact end_date or street address is missing! "
+    "Instead, set is_valid_popup=true, leave missing dates as null (or estimate start_date if 'today/this week' is mentioned), "
+    "and include 'dates' and/or 'address' in confidence_flags so an editor can verify it.\n"
+    "Populate EVERY field below (do not return empty objects for foreigner_checks, content_en, content_jp, or content_kr). "
+    "Never invent unstated facts; use 'unknown' and 'Not announced yet' instead.\n\n"
+    'Required format: {"is_valid_popup":true,"slug":"brand-2026-12-29","brand_name":"Brand",'
+    '"area":"seongsu","category":"k_beauty","start_date":"2026-12-29","end_date":"2027-01-12",'
     '"opening_hours":"Not announced yet","address_ko":"서울 성동구 ...","address_en":"...",'
     '"walk_in_ok":false,"reservation_required":false,"free_gift":false,"reservation_url":null,'
     '"foreigner_checks":{"phone":{"status":"unknown","en":"...","jp":"...","kr":"..."},'
@@ -81,7 +115,9 @@ def strip_html(text: str) -> str:
 
 
 def http_json(url: str, method: str = "GET", headers=None, payload=None, timeout: int = 30):
-    req_headers = dict(headers or {})
+    req_headers = {"User-Agent": "SeoulPopPassBot/2.0"}
+    if headers:
+        req_headers.update(headers)
     data = None
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
@@ -92,65 +128,130 @@ def http_json(url: str, method: str = "GET", headers=None, payload=None, timeout
         return json.loads(raw) if raw else None
 
 
-def fetch_naver_news():
+def fetch_article_body(url: str, max_chars: int = 1600) -> str:
+    """Fetch readable body text from news or Naver Blog (converted to mobile URL)."""
+    if not url or not url.startswith("http"):
+        return ""
+    target_url = url
+    # Convert desktop Naver Blog URL to mobile URL so content isn't hidden in a frameset
+    if "blog.naver.com/" in target_url and "m.blog.naver.com/" not in target_url:
+        target_url = target_url.replace("://blog.naver.com/", "://m.blog.naver.com/", 1)
+
+    try:
+        req = urllib.request.Request(
+            target_url,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+                ),
+                "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            raw_bytes = resp.read(250_000)
+        try:
+            page = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            page = raw_bytes.decode("cp949", errors="ignore")
+
+        # Remove scripts, styles, nav, header, footer
+        page = re.sub(r"<(script|style|noscript|svg|header|footer|nav)\b[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+        # Prefer <article> or <main> or Naver Blog main container if present
+        m = re.search(r"<(article|main)\b[^>]*>(.*?)</\1>", page, flags=re.S | re.I)
+        snippet_html = m.group(2) if m else page
+        text = strip_html(snippet_html)
+        return text[:max_chars]
+    except Exception:
+        return ""
+
+
+def fetch_naver_search(endpoint: str, queries: list, display: int = 15):
+    """Fetch from NAVER API HUB (news or blog) using existing NAVER_CLIENT_ID/SECRET."""
     if not (NAVER_CLIENT_ID and NAVER_CLIENT_SECRET):
-        print("[INFO] Naver API keys not set; skipping Naver News.")
         return []
     items = []
     headers = {
         "X-NCP-APIGW-API-KEY-ID": NAVER_CLIENT_ID,
         "X-NCP-APIGW-API-KEY": NAVER_CLIENT_SECRET,
     }
-    for q in SEARCH_QUERIES:
+    for q in queries:
         url = (
-            "https://naverapihub.apigw.ntruss.com/search/v1/news?display=10&sort=date&format=json&query="
+            f"https://naverapihub.apigw.ntruss.com/search/v1/{endpoint}"
+            f"?display={display}&sort=date&format=json&query="
             + urllib.parse.quote(q)
         )
         try:
-            res = http_json(url, headers=headers)
-            for entry in res.get("items", []):
+            res = http_json(url, headers=headers, timeout=20)
+            for entry in (res or {}).get("items", []):
                 title = strip_html(entry.get("title", ""))
                 desc = strip_html(entry.get("description", ""))
                 link = entry.get("originallink") or entry.get("link") or ""
                 if title and desc:
-                    items.append({"source": f"naver:{q}", "title": title, "text": f"{title}\n{desc}", "link": link})
+                    items.append({
+                        "source": f"naver_{endpoint}:{q}",
+                        "title": title,
+                        "desc": desc,
+                        "link": link,
+                    })
+            time.sleep(0.12)
         except Exception as exc:
-            print(f"[WARN] Naver query '{q}' failed: {exc}")
+            print(f"[WARN] Naver {endpoint} query '{q}' failed: {exc}")
     return items
 
 
-def fetch_google_alerts():
-    if not GOOGLE_ALERT_RSS_URLS:
-        print("[INFO] No GOOGLE_ALERT_RSS_URLS set; skipping RSS.")
-        return []
+def fetch_rss_feed(rss_url: str, source_tag: str = "rss"):
     items = []
-    for rss_url in GOOGLE_ALERT_RSS_URLS:
-        try:
-            req = urllib.request.Request(rss_url, headers={"User-Agent": "SeoulPopPassBot/1.0"})
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                xml_bytes = resp.read()
-            root = ET.fromstring(xml_bytes)
-            # Support both Atom (Google Alerts default) and RSS 2.0
-            ns = {"atom": "http://www.w3.org/2005/Atom"}
-            entries = root.findall(".//atom:entry", ns)
-            if entries:
-                for e in entries:
-                    title = strip_html(e.findtext("atom:title", default="", namespaces=ns))
-                    summary = strip_html(e.findtext("atom:content", default="", namespaces=ns))
-                    link_el = e.find("atom:link", ns)
-                    link = link_el.attrib.get("href", "") if link_el is not None else ""
-                    if title:
-                        items.append({"source": "google_alert", "title": title, "text": f"{title}\n{summary}", "link": link})
-            else:
-                for e in root.findall(".//item"):
-                    title = strip_html(e.findtext("title", default=""))
-                    summary = strip_html(e.findtext("description", default=""))
-                    link = e.findtext("link", default="")
-                    if title:
-                        items.append({"source": "rss", "title": title, "text": f"{title}\n{summary}", "link": link})
-        except Exception as exc:
-            print(f"[WARN] RSS fetch failed ({rss_url[:60]}...): {exc}")
+    try:
+        req = urllib.request.Request(rss_url, headers={"User-Agent": "SeoulPopPassBot/2.0"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            xml_bytes = resp.read()
+        root = ET.fromstring(xml_bytes)
+        ns = {"atom": "http://www.w3.org/2005/Atom"}
+        entries = root.findall(".//atom:entry", ns)
+        if entries:
+            for e in entries:
+                title = strip_html(e.findtext("atom:title", default="", namespaces=ns))
+                summary = strip_html(e.findtext("atom:content", default="", namespaces=ns))
+                link_el = e.find("atom:link", ns)
+                link = link_el.attrib.get("href", "") if link_el is not None else ""
+                if title:
+                    items.append({"source": source_tag, "title": title, "desc": summary, "link": link})
+        else:
+            for e in root.findall(".//item"):
+                title = strip_html(e.findtext("title", default=""))
+                summary = strip_html(e.findtext("description", default=""))
+                link = e.findtext("link", default="")
+                if title:
+                    items.append({"source": source_tag, "title": title, "desc": summary, "link": link})
+    except Exception as exc:
+        print(f"[WARN] RSS fetch failed ({rss_url[:65]}...): {exc}")
     return items
+
+
+def fetch_google_news_and_alerts():
+    items = []
+    # Built-in free Google News Korean RSS (no API key needed)
+    for q in GOOGLE_NEWS_QUERIES:
+        rss_url = (
+            "https://news.google.com/rss/search?q="
+            + urllib.parse.quote(q)
+            + "&hl=ko&gl=KR&ceid=KR:ko"
+        )
+        items.extend(fetch_rss_feed(rss_url, source_tag=f"gnews:{q}")[:10])
+    # User-configured Google Alerts RSS URLs (optional)
+    for rss_url in GOOGLE_ALERT_RSS_URLS:
+        items.extend(fetch_rss_feed(rss_url, source_tag="google_alert"))
+    return items
+
+
+def is_promising_candidate(item: dict) -> bool:
+    combined = f"{item.get('title', '')} {item.get('desc', '')}".lower()
+    if not any(h in combined for h in POPUP_HINTS):
+        return False
+    if any(n in item.get("title", "") for n in NOISE_KEYWORDS):
+        return False
+    return True
 
 
 def supabase_headers(prefer: str = ""):
@@ -176,27 +277,44 @@ def load_existing_keys():
         return set(), set()
 
 
-def call_gemini(article_text: str):
+def call_gemini(article_text: str, retries: int = 3):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={urllib.parse.quote(GEMINI_API_KEY)}"
     payload = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [
-            {"parts": [{"text": f"Today is {TODAY_KST}.\n\nArticle:\n{article_text[:2500]}"}]}
+            {"parts": [{"text": f"Today is {TODAY_KST}.\n\nArticle:\n{article_text[:3200]}"}]}
         ],
         "generationConfig": {
             "responseMimeType": "application/json",
             "temperature": 0.1,
         },
     }
-    res = http_json(url, method="POST", payload=payload, timeout=45)
-    text = (
-        res.get("candidates", [{}])[0]
-        .get("content", {})
-        .get("parts", [{}])[0]
-        .get("text", "")
-    )
-    return json.loads(text)
-
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            res = http_json(url, method="POST", payload=payload, timeout=45)
+            text = (
+                res.get("candidates", [{}])[0]
+                .get("content", {})
+                .get("parts", [{}])[0]
+                .get("text", "")
+            )
+            return json.loads(text)
+        except urllib.error.HTTPError as err:
+            last_err = err
+            if err.code in (429, 500, 502, 503, 504) and attempt < retries:
+                wait_sec = 4 * attempt
+                print(f"[RETRY] Gemini HTTP {err.code} (attempt {attempt}/{retries}), waiting {wait_sec}s...")
+                time.sleep(wait_sec)
+                continue
+            raise
+        except Exception as exc:
+            last_err = exc
+            if attempt < retries:
+                time.sleep(3 * attempt)
+                continue
+            raise
+    raise last_err
 
 
 AREA_PALETTES = {
@@ -247,7 +365,6 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
     img = Image.new("RGB", (w, h), c1)
     draw = ImageDraw.Draw(img)
 
-    # Diagonal-style vertical gradient
     for y in range(h):
         t = y / float(h)
         r = int(c1[0] + (c2[0] - c1[0]) * t)
@@ -255,7 +372,6 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
         b = int(c1[2] + (c2[2] - c1[2]) * t)
         draw.line([(0, y), (w, y)], fill=(r, g, b))
 
-    # Subtle decorative geometric frame
     draw.rounded_rectangle([40, 40, w - 40, h - 40], radius=28, outline=(255, 255, 255), width=2)
 
     f_badge = load_font(22, bold=True)
@@ -264,20 +380,16 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
     f_meta = load_font(26, bold=False)
     f_pill = load_font(21, bold=True)
 
-    # Top-left SPP badge
     draw.rounded_rectangle([72, 72, 168, 120], radius=12, fill=(232, 74, 39))
     draw.text((95, 84), "SPP", font=f_badge, fill=(255, 255, 255))
 
-    # Top-right area label
     area_txt = AREA_LABELS.get(row.get("area"), "SEOUL")
     aw = draw.textlength(area_txt, font=f_sub)
     draw.text((w - 72 - aw, 83), area_txt, font=f_sub, fill=(245, 245, 244))
 
-    # Category pill
     cat_txt = CAT_LABELS.get(row.get("category"), "POP-UP")
     draw.text((76, 255), f"SEOUL POP-UP  ·  {cat_txt}", font=f_sub, fill=(253, 186, 116))
 
-    # Brand name (wrap cleanly if long)
     brand = str(row.get("brand_name") or "Seoul Pop-Up").strip()
     words = brand.split()
     lines, cur = [], ""
@@ -296,11 +408,9 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
         draw.text((72, y_text), ln, font=f_brand, fill=(255, 255, 255))
         y_text += 78
 
-    # Dates
     dates = f"{row.get('start_date', '')}  —  {row.get('end_date', '')}"
     draw.text((76, h - 185), dates, font=f_meta, fill=(231, 229, 228))
 
-    # Bottom feature pills
     px = 72
     if row.get("walk_in_ok"):
         label = "WALK-IN OK"
@@ -314,7 +424,6 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
         draw.rounded_rectangle([px, h - 130, px + pw, h - 82], radius=24, fill=(232, 74, 39))
         draw.text((px + 18, h - 118), label, font=f_pill, fill=(255, 255, 255))
 
-    # Bottom-right watermark
     wm = "seoulpoppass.com"
     ww = draw.textlength(wm, font=f_pill)
     draw.text((w - 72 - ww, h - 116), wm, font=f_pill, fill=(214, 211, 209))
@@ -354,24 +463,57 @@ def build_default_affiliates(area: str) -> list:
     return aff
 
 
+def normalize_date(val) -> str:
+    s = str(val or "").strip()
+    return s if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s) else ""
+
+
 def insert_draft(parsed: dict):
-    addr_ko = str(parsed.get("address_ko") or "").strip()
-    encoded = urllib.parse.quote(addr_ko)
     area = parsed.get("area") if parsed.get("area") in {"seongsu", "yeouido", "hongdae", "hannam", "other"} else "other"
     cat = parsed.get("category") if parsed.get("category") in {"k_beauty", "k_pop", "fashion", "food", "lifestyle"} else "lifestyle"
+    flags = list(parsed.get("confidence_flags") or [])
+
+    start_date = normalize_date(parsed.get("start_date"))
+    end_date = normalize_date(parsed.get("end_date"))
+    if not start_date:
+        start_date = TODAY_KST
+        if "dates" not in flags:
+            flags.append("dates")
+    if not end_date:
+        end_date = DEFAULT_END_KST
+        if "dates" not in flags:
+            flags.append("dates")
+
+    addr_ko = str(parsed.get("address_ko") or "").strip()
+    addr_en = str(parsed.get("address_en") or "").strip()
+    if not addr_ko or addr_ko.lower() in {"unknown", "not announced yet"}:
+        default_ko, default_en = AREA_DEFAULT_ADDR[area]
+        addr_ko = default_ko
+        if not addr_en or addr_en.lower() in {"unknown", "not announced yet"}:
+            addr_en = default_en
+        if "address" not in flags:
+            flags.append("address")
+
+    brand_name = str(parsed.get("brand_name") or "").strip()
+    raw_slug = str(parsed.get("slug") or f"{brand_name}-{start_date}").lower()
+    slug = re.sub(r"[^a-z0-9-]+", "-", raw_slug).strip("-")
+    if not slug:
+        slug = f"popup-{start_date}-{int(time.time()) % 10000}"
+
+    encoded = urllib.parse.quote(addr_ko)
 
     row = {
-        "slug": re.sub(r"[^a-z0-9-]+", "-", str(parsed.get("slug", "")).lower()).strip("-"),
-        "brand_name": str(parsed.get("brand_name", "")).strip(),
+        "slug": slug,
+        "brand_name": brand_name,
         "area": area,
         "category": cat,
-        "start_date": parsed.get("start_date"),
-        "end_date": parsed.get("end_date"),
+        "start_date": start_date,
+        "end_date": end_date,
         "opening_hours": parsed.get("opening_hours") or "Not announced yet",
         "address_ko": addr_ko,
-        "address_en": parsed.get("address_en") or addr_ko,
-        "google_map_url": f"https://www.google.com/maps/search/?api=1&query={encoded}" if addr_ko else None,
-        "naver_map_url": f"https://map.naver.com/p/search/{encoded}" if addr_ko else None,
+        "address_en": addr_en or addr_ko,
+        "google_map_url": f"https://www.google.com/maps/search/?api=1&query={encoded}",
+        "naver_map_url": f"https://map.naver.com/p/search/{encoded}",
         "walk_in_ok": bool(parsed.get("walk_in_ok", False)),
         "reservation_required": bool(parsed.get("reservation_required", False)),
         "free_gift": bool(parsed.get("free_gift", False)),
@@ -381,7 +523,7 @@ def insert_draft(parsed: dict):
         "content_jp": parsed.get("content_jp") or {},
         "content_kr": parsed.get("content_kr") or {},
         "affiliates": build_default_affiliates(area),
-        "confidence_flags": parsed.get("confidence_flags") or [],
+        "confidence_flags": flags,
         "status": "draft",
     }
 
@@ -403,16 +545,19 @@ def insert_draft(parsed: dict):
     return row
 
 
-def send_telegram_summary(saved_rows):
+def send_telegram_summary(saved_rows, total_candidates):
     if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
         return
-    if not saved_rows:
-        return
-    lines = [f"SPP Daily Auto-Collector ({TODAY_KST})", f"New drafts saved: {len(saved_rows)}", ""]
+    lines = [
+        f"SPP Daily Auto-Collector v2 ({TODAY_KST})",
+        f"Scanned: {total_candidates} candidates | New drafts saved: {len(saved_rows)}",
+        "",
+    ]
     for r in saved_rows:
         flags = ", ".join(r.get("confidence_flags") or []) or "none"
         lines.append(f"- {r['brand_name']} ({r['area']}, {r['start_date']}~{r['end_date']}) | check: {flags}")
-    lines.append("\nReview in Supabase Table Editor -> popups (status=draft)")
+    if saved_rows:
+        lines.append("\nReview in Supabase Table Editor -> popups (status=draft)")
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     try:
         http_json(url, method="POST", payload={"chat_id": TELEGRAM_CHAT_ID, "text": "\n".join(lines)})
@@ -426,25 +571,50 @@ def main():
         print(f"[ERROR] Missing required secrets: {', '.join(missing)}")
         sys.exit(1)
 
-    candidates = fetch_naver_news() + fetch_google_alerts()
-    # Deduplicate fetched articles by normalized title
+    news_items = fetch_naver_search("news", SEARCH_QUERIES, display=15)
+    blog_items = fetch_naver_search("blog", SEARCH_QUERIES, display=15)
+    rss_items = fetch_google_news_and_alerts()
+    print(f"[INFO] Raw fetched -> Naver News: {len(news_items)}, Naver Blog: {len(blog_items)}, Google News/RSS: {len(rss_items)}")
+
+    # Interleave blog + news + rss so all 3 channels get fair coverage
+    combined = []
+    max_len = max(len(blog_items), len(news_items), len(rss_items), 0)
+    for i in range(max_len):
+        if i < len(blog_items):
+            combined.append(blog_items[i])
+        if i < len(news_items):
+            combined.append(news_items[i])
+        if i < len(rss_items):
+            combined.append(rss_items[i])
+
     seen_titles = set()
     unique_candidates = []
-    for item in candidates:
-        key = re.sub(r"\W+", "", item["title"].lower())
+    for item in combined:
+        if not is_promising_candidate(item):
+            continue
+        key = re.sub(r"\W+", "", item["title"].lower())[:35]
         if key and key not in seen_titles:
             seen_titles.add(key)
             unique_candidates.append(item)
 
-    print(f"[INFO] Fetched {len(unique_candidates)} unique candidate articles.")
+    print(f"[INFO] Filtered promising unique candidates: {len(unique_candidates)} (cap={MAX_CANDIDATES_TO_PARSE})")
     existing_slugs, existing_brands = load_existing_keys()
 
     saved = []
-    for item in unique_candidates:
+    parsed_count = 0
+    for item in unique_candidates[:MAX_CANDIDATES_TO_PARSE]:
         if len(saved) >= MAX_NEW_PER_RUN:
             break
+        parsed_count += 1
+
+        # Enrich summary with full article/blog body text for accurate dates & address
+        body_excerpt = fetch_article_body(item.get("link", ""))
+        article_payload = f"Title: {item['title']}\nSummary: {item['desc']}"
+        if body_excerpt:
+            article_payload += f"\n\nFull Excerpt:\n{body_excerpt}"
+
         try:
-            parsed = call_gemini(item["text"])
+            parsed = call_gemini(article_payload)
         except Exception as exc:
             print(f"[WARN] Gemini parse failed for '{item['title'][:40]}': {exc}")
             continue
@@ -452,18 +622,16 @@ def main():
         if not parsed.get("is_valid_popup"):
             continue
 
-        slug = re.sub(r"[^a-z0-9-]+", "-", str(parsed.get("slug", "")).lower()).strip("-")
-        brand = str(parsed.get("brand_name", "")).lower().strip()
-        start_date = str(parsed.get("start_date", ""))
-        end_date = str(parsed.get("end_date", ""))
-        addr_ko = str(parsed.get("address_ko", "")).strip()
+        brand = str(parsed.get("brand_name", "")).strip()
+        if not brand:
+            continue
+        end_date = normalize_date(parsed.get("end_date"))
+        if end_date and end_date < TODAY_KST:
+            continue
 
-        if not (slug and brand and start_date and end_date and addr_ko):
-            continue
-        if end_date < TODAY_KST:
-            continue
-        if slug in existing_slugs or brand in existing_brands:
-            print(f"[SKIP] Duplicate: {slug}")
+        slug = re.sub(r"[^a-z0-9-]+", "-", str(parsed.get("slug", "")).lower()).strip("-")
+        if (slug and slug in existing_slugs) or brand.lower() in existing_brands:
+            print(f"[SKIP] Duplicate: {brand}")
             continue
 
         try:
@@ -471,15 +639,15 @@ def main():
             existing_slugs.add(row["slug"])
             existing_brands.add(row["brand_name"].lower())
             saved.append(row)
-            print(f"[SAVED] {row['slug']} ({row['brand_name']})")
+            print(f"[SAVED] {row['slug']} ({row['brand_name']}) via {item['source']}")
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")
-            print(f"[WARN] Supabase insert failed for {slug}: {exc.code} {body}")
+            print(f"[WARN] Supabase insert failed for {brand}: {exc.code} {body}")
         except Exception as exc:
-            print(f"[WARN] Supabase insert failed for {slug}: {exc}")
+            print(f"[WARN] Supabase insert failed for {brand}: {exc}")
 
-    print(f"[DONE] Saved {len(saved)} new draft pop-ups.")
-    send_telegram_summary(saved)
+    print(f"[DONE] Parsed {parsed_count} candidates, saved {len(saved)} new draft pop-ups.")
+    send_telegram_summary(saved, parsed_count)
 
 
 if __name__ == "__main__":
