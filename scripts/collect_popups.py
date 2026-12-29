@@ -254,12 +254,13 @@ def is_promising_candidate(item: dict) -> bool:
     return True
 
 
-def supabase_headers(prefer: str = ""):
-    h = {
-        "apikey": SUPABASE_SECRET_KEY,
-        "Authorization": f"Bearer {SUPABASE_SECRET_KEY}",
-        "Content-Type": "application/json",
-    }
+def supabase_headers(prefer: str = "", content_type: str = "application/json"):
+    h = {"apikey": SUPABASE_SECRET_KEY}
+    # New sb_secret_ keys are not JWTs and must NOT be sent in Authorization: Bearer
+    if SUPABASE_SECRET_KEY and not SUPABASE_SECRET_KEY.startswith("sb_secret_"):
+        h["Authorization"] = f"Bearer {SUPABASE_SECRET_KEY}"
+    if content_type:
+        h["Content-Type"] = content_type
     if prefer:
         h["Prefer"] = prefer
     return h
@@ -436,20 +437,56 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
 def upload_card_to_supabase(slug: str, image_bytes: bytes):
     obj_path = f"{slug}.jpg"
     upload_url = f"{SUPABASE_URL}/storage/v1/object/popup-images/{obj_path}"
+    headers = supabase_headers(content_type="image/jpeg")
+    headers["x-upsert"] = "true"
     req = urllib.request.Request(
         upload_url,
         data=image_bytes,
         method="POST",
-        headers={
-            "apikey": SUPABASE_SECRET_KEY,
-            "Authorization": f"Bearer {SUPABASE_SECRET_KEY}",
-            "Content-Type": "image/jpeg",
-            "x-upsert": "true",
-        },
+        headers=headers,
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        resp.read()
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            resp.read()
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"HTTP {err.code} {detail}") from err
     return f"{SUPABASE_URL}/storage/v1/object/public/popup-images/{obj_path}"
+
+
+def backfill_missing_images(limit: int = 30):
+    """Generate & attach editorial cards to existing popups whose image_url is NULL."""
+    if not HAS_PIL:
+        print("[WARN] Pillow (PIL) is NOT installed. Add 'pip install --quiet pillow' to daily_collect.yml.")
+        return 0
+    url = (
+        f"{SUPABASE_URL}/rest/v1/popups"
+        f"?image_url=is.null&select=id,slug,brand_name,area,category,start_date,end_date,walk_in_ok,free_gift&limit={limit}"
+    )
+    try:
+        rows = http_json(url, headers=supabase_headers()) or []
+    except Exception as exc:
+        print(f"[WARN] Could not query popups missing images: {exc}")
+        return 0
+
+    updated = 0
+    for row in rows:
+        slug = str(row.get("slug") or f"popup-{row.get('id')}").strip()
+        try:
+            jpg = generate_editorial_card_bytes(row)
+            img_url = upload_card_to_supabase(slug, jpg)
+            patch_url = f"{SUPABASE_URL}/rest/v1/popups?id=eq.{row['id']}"
+            http_json(
+                patch_url,
+                method="PATCH",
+                headers=supabase_headers("return=minimal"),
+                payload={"image_url": img_url},
+            )
+            updated += 1
+            print(f"[BACKFILL IMG] Updated image_url for {slug}")
+        except Exception as exc:
+            print(f"[WARN] Backfill image failed for {slug}: {exc}")
+    return updated
 
 
 def build_default_affiliates(area: str) -> list:
@@ -646,7 +683,8 @@ def main():
         except Exception as exc:
             print(f"[WARN] Supabase insert failed for {brand}: {exc}")
 
-    print(f"[DONE] Parsed {parsed_count} candidates, saved {len(saved)} new draft pop-ups.")
+    backfilled = backfill_missing_images(limit=30)
+    print(f"[DONE] Parsed {parsed_count} candidates, saved {len(saved)} new drafts, backfilled {backfilled} missing images.")
     send_telegram_summary(saved, parsed_count)
 
 
