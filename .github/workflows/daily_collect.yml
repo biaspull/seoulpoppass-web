@@ -5,6 +5,12 @@ on:
     # Daily at 08:00 KST (23:00 UTC previous day)
     - cron: "0 23 * * *"
   workflow_dispatch:
+    inputs:
+      refresh_images:
+        description: "Regenerate existing SPP card images with Korean font + editorial photo background"
+        required: false
+        default: true
+        type: boolean
 
 jobs:
   collect:
@@ -19,8 +25,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Pillow for editorial thumbnail generation
-        run: pip install --quiet pillow
+      - name: Install Pillow & Korean/Japanese Noto CJK Fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          pip install --quiet pillow
 
       - name: Run daily pop-up collector
         env:
@@ -35,4 +44,5 @@ jobs:
           AFF_LINK_ESIM: ${{ secrets.AFF_LINK_ESIM }}
           AFF_LINK_CREATRIP: ${{ secrets.AFF_LINK_CREATRIP }}
           AFF_LINK_KLOOK: ${{ secrets.AFF_LINK_KLOOK }}
-        run: python3 scripts/collect_popups.py
+          REFRESH_IMAGES: ${{ inputs.refresh_images || 'false' }}
+        run: python3 -u scripts/collect_popups.py
