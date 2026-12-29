@@ -11,11 +11,39 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+import hashlib
+
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
+
+REFRESH_IMAGES = os.environ.get("REFRESH_IMAGES", "false").lower() == "true"
+
+# Royalty-free Unsplash editorial background photo pool by category (zero copyright risk)
+EDITORIAL_PHOTO_POOL = {
+    "k_beauty": [
+        "https://unsplash.com/photos/2c5R1rXF3sQ/download?force=true&w=1080",
+        "https://unsplash.com/photos/vbcSVQVH9VE/download?force=true&w=1080",
+    ],
+    "fashion": [
+        "https://unsplash.com/photos/Q8G9oX_SsEM/download?force=true&w=1080",
+        "https://unsplash.com/photos/Ws0skj_Zzrg/download?force=true&w=1080",
+    ],
+    "food": [
+        "https://unsplash.com/photos/fg-PMJF6R7c/download?force=true&w=1080",
+        "https://unsplash.com/photos/FY5R1vaNQY4/download?force=true&w=1080",
+    ],
+    "k_pop": [
+        "https://unsplash.com/photos/EDMW9ugRBXc/download?force=true&w=1080",
+        "https://unsplash.com/photos/aEiGdFQ8AwY/download?force=true&w=1080",
+    ],
+    "lifestyle": [
+        "https://unsplash.com/photos/aEiGdFQ8AwY/download?force=true&w=1080",
+        "https://unsplash.com/photos/ZkrSHdTjTCQ/download?force=true&w=1080",
+    ],
+}
 
 # --- Configuration from GitHub Actions Secrets ---
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
@@ -344,34 +372,94 @@ CAT_LABELS = {
 def load_font(size: int, bold: bool = False):
     candidates = (
         [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
         ]
         if bold
         else [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         ]
     )
     for fp in candidates:
         if os.path.exists(fp):
-            return ImageFont.truetype(fp, size)
+            try:
+                # index=1 in NotoSansCJK.ttc is typically KR (Korean), fallback to 0
+                if fp.endswith(".ttc"):
+                    try:
+                        return ImageFont.truetype(fp, size, index=1)
+                    except Exception:
+                        return ImageFont.truetype(fp, size, index=0)
+                return ImageFont.truetype(fp, size)
+            except Exception:
+                continue
     return ImageFont.load_default()
+
+
+def fetch_editorial_bg_image(category: str, slug: str, w: int, h: int):
+    """Try custom Supabase popup-images/bg/<category>.jpg first, then verified Unsplash pool."""
+    urls = []
+    if SUPABASE_URL:
+        urls.append(f"{SUPABASE_URL}/storage/v1/object/public/popup-images/bg/{category}.jpg")
+    pool = EDITORIAL_PHOTO_POOL.get(category) or EDITORIAL_PHOTO_POOL["lifestyle"]
+    if pool:
+        idx = int(hashlib.md5(slug.encode("utf-8")).hexdigest(), 16) % len(pool)
+        urls.append(pool[idx])
+        for u in pool:
+            if u not in urls:
+                urls.append(u)
+
+    for url in urls:
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; SeoulPopPassBot/2.1)"},
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                raw = resp.read(5_000_000)
+            im = Image.open(io.BytesIO(raw)).convert("RGB")
+            return ImageOps.fit(im, (w, h), method=Image.Resampling.LANCZOS)
+        except Exception:
+            continue
+    return None
 
 
 def generate_editorial_card_bytes(row: dict) -> bytes:
     """Create a clean 960x720 (4:3) editorial card JPEG with zero copyright risk."""
     w, h = 960, 720
-    c1, c2 = AREA_PALETTES.get(row.get("area"), AREA_PALETTES["other"])
-    img = Image.new("RGB", (w, h), c1)
-    draw = ImageDraw.Draw(img)
-
-    for y in range(h):
-        t = y / float(h)
-        r = int(c1[0] + (c2[0] - c1[0]) * t)
-        g = int(c1[1] + (c2[1] - c1[1]) * t)
-        b = int(c1[2] + (c2[2] - c1[2]) * t)
-        draw.line([(0, y), (w, y)], fill=(r, g, b))
+    bg_photo = fetch_editorial_bg_image(
+        str(row.get("category") or "lifestyle"),
+        str(row.get("slug") or row.get("brand_name") or "spp"),
+        w,
+        h,
+    )
+    if bg_photo is not None:
+        img = bg_photo.convert("RGBA")
+        # Apply dark editorial scrim (heavier at top & bottom for crisp white text)
+        scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        sdraw = ImageDraw.Draw(scrim)
+        for y in range(h):
+            t = y / float(h)
+            alpha = int(135 + 95 * (t ** 1.3))
+            sdraw.line([(0, y), (w, y)], fill=(14, 14, 18, min(230, alpha)))
+        img = Image.alpha_composite(img, scrim).convert("RGB")
+        draw = ImageDraw.Draw(img)
+    else:
+        c1, c2 = AREA_PALETTES.get(row.get("area"), AREA_PALETTES["other"])
+        img = Image.new("RGB", (w, h), c1)
+        draw = ImageDraw.Draw(img)
+        for y in range(h):
+            t = y / float(h)
+            r = int(c1[0] + (c2[0] - c1[0]) * t)
+            g = int(c1[1] + (c2[1] - c1[1]) * t)
+            b = int(c1[2] + (c2[2] - c1[2]) * t)
+            draw.line([(0, y), (w, y)], fill=(r, g, b))
 
     draw.rounded_rectangle([40, 40, w - 40, h - 40], radius=28, outline=(255, 255, 255), width=2)
 
@@ -454,15 +542,21 @@ def upload_card_to_supabase(slug: str, image_bytes: bytes):
     return f"{SUPABASE_URL}/storage/v1/object/public/popup-images/{obj_path}"
 
 
-def backfill_missing_images(limit: int = 30):
-    """Generate & attach editorial cards to existing popups whose image_url is NULL."""
+def backfill_missing_images(limit: int = 40):
+    """Generate & attach editorial cards to popups missing images (or all SPP cards if REFRESH_IMAGES=true)."""
     if not HAS_PIL:
         print("[WARN] Pillow (PIL) is NOT installed. Add 'pip install --quiet pillow' to daily_collect.yml.")
         return 0
-    url = (
-        f"{SUPABASE_URL}/rest/v1/popups"
-        f"?image_url=is.null&select=id,slug,brand_name,area,category,start_date,end_date,walk_in_ok,free_gift&limit={limit}"
-    )
+    if REFRESH_IMAGES:
+        url = (
+            f"{SUPABASE_URL}/rest/v1/popups"
+            f"?select=id,slug,brand_name,area,category,start_date,end_date,walk_in_ok,free_gift,image_url&limit={limit}"
+        )
+    else:
+        url = (
+            f"{SUPABASE_URL}/rest/v1/popups"
+            f"?image_url=is.null&select=id,slug,brand_name,area,category,start_date,end_date,walk_in_ok,free_gift,image_url&limit={limit}"
+        )
     try:
         rows = http_json(url, headers=supabase_headers()) or []
     except Exception as exc:
@@ -470,11 +564,16 @@ def backfill_missing_images(limit: int = 30):
         return 0
 
     updated = 0
+    cache_bust = int(time.time())
     for row in rows:
+        existing_img = str(row.get("image_url") or "")
+        # Never overwrite custom brand-sponsored external images when refreshing
+        if REFRESH_IMAGES and existing_img and "/popup-images/" not in existing_img:
+            continue
         slug = str(row.get("slug") or f"popup-{row.get('id')}").strip()
         try:
             jpg = generate_editorial_card_bytes(row)
-            img_url = upload_card_to_supabase(slug, jpg)
+            img_url = f"{upload_card_to_supabase(slug, jpg)}?v={cache_bust}"
             patch_url = f"{SUPABASE_URL}/rest/v1/popups?id=eq.{row['id']}"
             http_json(
                 patch_url,
