@@ -1,4 +1,5 @@
 import datetime
+import difflib
 import html
 import io
 import json
@@ -114,7 +115,7 @@ SYSTEM_PROMPT = (
     "You are a Seoul pop-up store editor for foreign tourists. "
     "Analyze the given Korean news/blog headline, summary, and excerpt. "
     "Return {\"is_valid_popup\": false} ONLY if it is clearly NOT about a specific upcoming or ongoing pop-up store in Seoul "
-    "(e.g., general industry trend, real estate article, past recap already ended before today, or non-Seoul city like Busan/Daegu). "
+    "(e.g., general industry trend, real estate article, past recap already ended before today, non-Seoul city like Busan/Daegu, or a pop-up ALREADY listed in Already Registered Pop-Ups even with romanization/spelling/collab variations such as Jinisslamp vs Genie's Lamp or 7-Eleven Makiki Wine vs Makiki Wine). "
     "IMPORTANT: If it IS a real upcoming or ongoing Seoul pop-up store, DO NOT reject it just because the exact end_date or street address is missing! "
     "Instead, set is_valid_popup=true, leave missing dates as null (or estimate start_date if 'today/this week' is mentioned), "
     "and include 'dates' and/or 'address' in confidence_flags so an editor can verify it.\n"
@@ -294,24 +295,86 @@ def supabase_headers(prefer: str = "", content_type: str = "application/json"):
     return h
 
 
-def load_existing_keys():
-    url = f"{SUPABASE_URL}/rest/v1/popups?select=slug,brand_name&limit=1000"
+GENERIC_BRAND_TOKENS = {
+    "seoul", "popup", "store", "seongsu", "hannam", "hongdae", "yeouido",
+    "hyundai", "korea", "official", "house", "studio", "shop", "cafe",
+    "beauty", "fashion", "market", "space", "gallery", "the", "and", "with",
+    "서울", "팝업", "팝업스토어", "성수", "성수동", "더현대", "한남", "한남동", "홍대", "스토어",
+}
+
+
+def norm_alnum(text: str) -> str:
+    return re.sub(r"[^a-z0-9가-힣]+", "", str(text or "").lower())
+
+
+def brand_tokens(text: str) -> set:
+    raw = re.findall(r"[a-z0-9가-힣]+", str(text or "").lower())
+    return {t for t in raw if len(t) >= 3 and t not in GENERIC_BRAND_TOKENS}
+
+
+def is_duplicate_popup(slug: str, brand: str, area: str, existing_records: list) -> str:
+    """Return matched existing brand if duplicate by slug, normalized string, token overlap, or fuzzy ratio."""
+    s_low = (slug or "").lower().strip()
+    b_norm = norm_alnum(brand)
+    b_toks = brand_tokens(brand) | brand_tokens((slug or "").replace("-", " "))
+
+    for rec in existing_records:
+        ex_slug = rec["slug"]
+        ex_brand = rec["brand_name"]
+        ex_norm = rec["norm"]
+        ex_toks = rec["tokens"]
+
+        if s_low and ex_slug and s_low == ex_slug:
+            return ex_brand
+        if b_norm and ex_norm:
+            if b_norm == ex_norm:
+                return ex_brand
+            if len(b_norm) >= 4 and len(ex_norm) >= 4 and (b_norm in ex_norm or ex_norm in b_norm):
+                return ex_brand
+            if difflib.SequenceMatcher(None, b_norm, ex_norm).ratio() >= 0.78:
+                return ex_brand
+
+        shared = b_toks & ex_toks
+        distinctive_shared = {t for t in shared if len(t) >= 4}
+        if len(distinctive_shared) >= 2:
+            return ex_brand
+        if len(distinctive_shared) >= 1 and (not area or not rec["area"] or area == rec["area"]):
+            return ex_brand
+    return ""
+
+
+def load_existing_records():
+    url = f"{SUPABASE_URL}/rest/v1/popups?select=slug,brand_name,area&order=created_at.desc&limit=1000"
     try:
         rows = http_json(url, headers=supabase_headers()) or []
-        slugs = {str(r.get("slug", "")).lower() for r in rows if r.get("slug")}
-        brands = {str(r.get("brand_name", "")).lower().strip() for r in rows if r.get("brand_name")}
-        return slugs, brands
+        records = []
+        for r in rows:
+            slug = str(r.get("slug") or "").lower().strip()
+            brand = str(r.get("brand_name") or "").strip()
+            area = str(r.get("area") or "").lower().strip()
+            if slug or brand:
+                records.append({
+                    "slug": slug,
+                    "brand_name": brand,
+                    "area": area,
+                    "norm": norm_alnum(brand),
+                    "tokens": brand_tokens(brand) | brand_tokens(slug.replace("-", " ")),
+                })
+        return records
     except Exception as exc:
         print(f"[WARN] Could not load existing popups: {exc}")
-        return set(), set()
+        return []
 
 
-def call_gemini(article_text: str, retries: int = 3):
+def call_gemini(article_text: str, existing_brands: list = None, retries: int = 3):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={urllib.parse.quote(GEMINI_API_KEY)}"
+    known_block = ""
+    if existing_brands:
+        known_block = "Already Registered Pop-Ups (skip if same event): " + ", ".join(existing_brands[:120]) + "\n\n"
     payload = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [
-            {"parts": [{"text": f"Today is {TODAY_KST}.\n\nArticle:\n{article_text[:3200]}"}]}
+            {"parts": [{"text": f"Today is {TODAY_KST}.\n{known_block}Article:\n{article_text[:3200]}"}]}
         ],
         "generationConfig": {
             "responseMimeType": "application/json",
@@ -550,7 +613,7 @@ def upload_card_to_supabase(slug: str, image_bytes: bytes):
     return f"{SUPABASE_URL}/storage/v1/object/public/popup-images/{obj_path}"
 
 
-def backfill_missing_images(limit: int = 40):
+def backfill_missing_images(limit: int = 200):
     """Generate & attach editorial cards to popups missing images (or all SPP cards if REFRESH_IMAGES=true)."""
     if not HAS_PIL:
         print("[WARN] Pillow (PIL) is NOT installed. Add 'pip install --quiet pillow' to daily_collect.yml.")
@@ -742,7 +805,7 @@ def main():
             unique_candidates.append(item)
 
     print(f"[INFO] Filtered promising unique candidates: {len(unique_candidates)} (cap={MAX_CANDIDATES_TO_PARSE})")
-    existing_slugs, existing_brands = load_existing_keys()
+    existing_records = load_existing_records()
 
     saved = []
     parsed_count = 0
@@ -757,8 +820,9 @@ def main():
         if body_excerpt:
             article_payload += f"\n\nFull Excerpt:\n{body_excerpt}"
 
+        existing_brand_names = [r["brand_name"] for r in existing_records if r["brand_name"]]
         try:
-            parsed = call_gemini(article_payload)
+            parsed = call_gemini(article_payload, existing_brands=existing_brand_names)
         except Exception as exc:
             print(f"[WARN] Gemini parse failed for '{item['title'][:40]}': {exc}")
             continue
@@ -774,14 +838,21 @@ def main():
             continue
 
         slug = re.sub(r"[^a-z0-9-]+", "-", str(parsed.get("slug", "")).lower()).strip("-")
-        if (slug and slug in existing_slugs) or brand.lower() in existing_brands:
-            print(f"[SKIP] Duplicate: {brand}")
+        area = str(parsed.get("area") or "").lower().strip()
+        dup_match = is_duplicate_popup(slug, brand, area, existing_records)
+        if dup_match:
+            print(f"[SKIP] Duplicate ({brand} ~= {dup_match})")
             continue
 
         try:
             row = insert_draft(parsed)
-            existing_slugs.add(row["slug"])
-            existing_brands.add(row["brand_name"].lower())
+            existing_records.insert(0, {
+                "slug": row["slug"],
+                "brand_name": row["brand_name"],
+                "area": row["area"],
+                "norm": norm_alnum(row["brand_name"]),
+                "tokens": brand_tokens(row["brand_name"]) | brand_tokens(row["slug"].replace("-", " ")),
+            })
             saved.append(row)
             print(f"[SAVED] {row['slug']} ({row['brand_name']}) via {item['source']}")
         except urllib.error.HTTPError as exc:
@@ -790,7 +861,7 @@ def main():
         except Exception as exc:
             print(f"[WARN] Supabase insert failed for {brand}: {exc}")
 
-    backfilled = backfill_missing_images(limit=30)
+    backfilled = backfill_missing_images(limit=200)
     print(f"[DONE] Parsed {parsed_count} candidates, saved {len(saved)} new drafts, backfilled {backfilled} missing images.")
     send_telegram_summary(saved, parsed_count)
 
