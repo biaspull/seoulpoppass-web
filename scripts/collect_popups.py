@@ -402,31 +402,39 @@ def load_font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
+_BG_CACHE = {}
+
+
 def fetch_editorial_bg_image(category: str, slug: str, w: int, h: int):
-    """Try custom Supabase popup-images/bg/<category>.jpg first, then verified Unsplash pool."""
+    """Load custom editorial background from Supabase popup-images/bg/<category>.(png|jpg) (cached per run)."""
+    cat = category if category in {"k_beauty", "k_pop", "fashion", "food", "lifestyle"} else "lifestyle"
+    if cat in _BG_CACHE:
+        return _BG_CACHE[cat].copy() if _BG_CACHE[cat] is not None else None
+
     urls = []
     if SUPABASE_URL:
-        urls.append(f"{SUPABASE_URL}/storage/v1/object/public/popup-images/bg/{category}.jpg")
-    pool = EDITORIAL_PHOTO_POOL.get(category) or EDITORIAL_PHOTO_POOL["lifestyle"]
-    if pool:
-        idx = int(hashlib.md5(slug.encode("utf-8")).hexdigest(), 16) % len(pool)
-        urls.append(pool[idx])
-        for u in pool:
-            if u not in urls:
-                urls.append(u)
+        urls.append(f"{SUPABASE_URL}/storage/v1/object/public/popup-images/bg/{cat}.png")
+        urls.append(f"{SUPABASE_URL}/storage/v1/object/public/popup-images/bg/{cat}.jpg")
+        urls.append(f"{SUPABASE_URL}/storage/v1/object/public/popup-images/bg/{cat}.jpeg")
 
     for url in urls:
         try:
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; SeoulPopPassBot/2.1)"},
+                headers={"User-Agent": "SeoulPopPassBot/2.2"},
             )
             with urllib.request.urlopen(req, timeout=10) as resp:
-                raw = resp.read(5_000_000)
+                raw = resp.read(8_000_000)
             im = Image.open(io.BytesIO(raw)).convert("RGB")
-            return ImageOps.fit(im, (w, h), method=Image.Resampling.LANCZOS)
+            fitted = ImageOps.fit(im, (w, h), method=Image.Resampling.LANCZOS)
+            _BG_CACHE[cat] = fitted
+            print(f"[BG] Loaded editorial photo for {cat}: {url.split('/')[-1]}")
+            return fitted.copy()
         except Exception:
             continue
+
+    print(f"[WARN] No bg photo in popup-images/bg/{cat}.png (or .jpg) -> using gradient fallback.")
+    _BG_CACHE[cat] = None
     return None
 
 
@@ -446,8 +454,8 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
         sdraw = ImageDraw.Draw(scrim)
         for y in range(h):
             t = y / float(h)
-            alpha = int(135 + 95 * (t ** 1.3))
-            sdraw.line([(0, y), (w, y)], fill=(14, 14, 18, min(230, alpha)))
+            alpha = int(45 + 150 * (t ** 1.4))
+            sdraw.line([(0, y), (w, y)], fill=(12, 12, 16, min(200, alpha)))
         img = Image.alpha_composite(img, scrim).convert("RGB")
         draw = ImageDraw.Draw(img)
     else:
