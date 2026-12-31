@@ -68,7 +68,7 @@ AFF_LINK_ESIM = os.environ.get("AFF_LINK_ESIM", "").strip()
 AFF_LINK_CREATRIP = os.environ.get("AFF_LINK_CREATRIP", "").strip()
 AFF_LINK_KLOOK = os.environ.get("AFF_LINK_KLOOK", "").strip()
 
-# 12 focused Seoul pop-up queries (News + Blog + Google News RSS)
+# General Seoul pop-up queries (News + Blog)
 SEARCH_QUERIES = [
     "성수 팝업스토어 오픈",
     "성수동 팝업스토어",
@@ -80,8 +80,19 @@ SEARCH_QUERIES = [
     "명동 팝업스토어",
     "잠실 롯데월드몰 팝업",
     "신세계 강남 팝업스토어",
-    "서울 K팝 팝업스토어",
     "서울 팝업스토어 사전예약",
+]
+
+# Dedicated K-Pop & Character/Entertainment IP queries (guaranteed quota every run)
+KPOP_IP_QUERIES = [
+    "아이돌 팝업스토어",
+    "케이팝 팝업스토어",
+    "앨범 팝업스토어 서울",
+    "더현대 서울 아이돌 팝업",
+    "캐릭터 팝업스토어 서울",
+    "굿즈 팝업스토어 서울",
+    "애니 팝업스토어 서울",
+    "웹툰 팝업스토어 서울",
 ]
 
 GOOGLE_NEWS_QUERIES = [
@@ -92,8 +103,15 @@ GOOGLE_NEWS_QUERIES = [
     "서울 팝업스토어 무료 증정",
 ]
 
-MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "15"))
-MAX_CANDIDATES_TO_PARSE = int(os.environ.get("MAX_CANDIDATES_TO_PARSE", "45"))
+GOOGLE_NEWS_KPOP_QUERIES = [
+    "아이돌 팝업스토어 서울",
+    "K팝 팝업스토어",
+    "캐릭터 팝업스토어 서울",
+    "굿즈 팝업스토어 성수 더현대",
+]
+
+MAX_NEW_PER_RUN = int(os.environ.get("MAX_NEW_PER_RUN", "18"))
+MAX_CANDIDATES_TO_PARSE = int(os.environ.get("MAX_CANDIDATES_TO_PARSE", "55"))
 
 NOW_KST = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)
 TODAY_KST = NOW_KST.strftime("%Y-%m-%d")
@@ -101,7 +119,13 @@ DEFAULT_END_KST = (NOW_KST + datetime.timedelta(days=14)).strftime("%Y-%m-%d")
 
 # Noise terms to skip before calling Gemini
 NOISE_KEYWORDS = ("주가", "실적", "매출", "임대료", "공실률", "분양", "채용", "인사", "상장")
-POPUP_HINTS = ("팝업", "pop-up", "popup", "스토어", "전시", "체험존", "플래그십")
+POPUP_HINTS = ("팝업", "pop-up", "popup", "스토어", "전시", "체험존", "플래그십", "굿즈")
+KPOP_IP_HINTS = (
+    "아이돌", "케이팝", "k팝", "k-pop", "kpop", "컴백", "앨범", "팬덤", "굿즈", "포토카드",
+    "응원봉", "위버스", "하이브", "캐릭터", "애니", "웹툰", "산리오", "포켓몬", "디즈니",
+    "해리포터", "텔레토비", "몬치치", "카카오프렌즈", "라인프렌즈", "플레이브", "세븐틴",
+    "에스파", "아이브", "스트레이키즈", "르세라핌", "뉴진스", "투바투", "엔시티", "nct", "bts",
+)
 
 AREA_DEFAULT_ADDR = {
     "seongsu": ("서울 성동구 성수동 (상세 주소 확인 필요)", "Seongsu-dong, Seongdong-gu, Seoul"),
@@ -119,6 +143,8 @@ SYSTEM_PROMPT = (
     "IMPORTANT: If it IS a real upcoming or ongoing Seoul pop-up store, DO NOT reject it just because the exact end_date or street address is missing! "
     "Instead, set is_valid_popup=true, leave missing dates as null (or estimate start_date if 'today/this week' is mentioned), "
     "and include 'dates' and/or 'address' in confidence_flags so an editor can verify it.\n"
+    "Category rule: use 'k_pop' for ALL K-pop idols, singers, bands, album/merch/photocard pop-ups, entertainment agencies (HYBE/SM/JYP/YG/Weverse), "
+    "AND character/anime/webtoon/game/movie IP pop-ups (e.g., Sanrio, Pokemon, Disney, Harry Potter, Teletubbies, Monchhichi, Bread Barber Shop, Kakao/Line Friends, anime/webtoon goods).\n"
     "Populate EVERY field below (do not return empty objects for foreigner_checks, content_en, content_jp, or content_kr). "
     "Never invent unstated facts; use 'unknown' and 'Not announced yet' instead.\n\n"
     'Required format: {"is_valid_popup":true,"slug":"brand-2026-12-29","brand_name":"Brand",'
@@ -144,7 +170,7 @@ def strip_html(text: str) -> str:
 
 
 def http_json(url: str, method: str = "GET", headers=None, payload=None, timeout: int = 30):
-    req_headers = {"User-Agent": "SeoulPopPassBot/2.0"}
+    req_headers = {"User-Agent": "SeoulPopPassBot/2.4"}
     if headers:
         req_headers.update(headers)
     data = None
@@ -157,12 +183,22 @@ def http_json(url: str, method: str = "GET", headers=None, payload=None, timeout
         return json.loads(raw) if raw else None
 
 
+def interleave_lists(buckets: list) -> list:
+    """Round-robin interleave a list of item lists so later queries are never starved."""
+    out = []
+    max_len = max((len(b) for b in buckets), default=0)
+    for i in range(max_len):
+        for b in buckets:
+            if i < len(b):
+                out.append(b[i])
+    return out
+
+
 def fetch_article_body(url: str, max_chars: int = 1600) -> str:
     """Fetch readable body text from news or Naver Blog (converted to mobile URL)."""
     if not url or not url.startswith("http"):
         return ""
     target_url = url
-    # Convert desktop Naver Blog URL to mobile URL so content isn't hidden in a frameset
     if "blog.naver.com/" in target_url and "m.blog.naver.com/" not in target_url:
         target_url = target_url.replace("://blog.naver.com/", "://m.blog.naver.com/", 1)
 
@@ -184,9 +220,7 @@ def fetch_article_body(url: str, max_chars: int = 1600) -> str:
         except UnicodeDecodeError:
             page = raw_bytes.decode("cp949", errors="ignore")
 
-        # Remove scripts, styles, nav, header, footer
         page = re.sub(r"<(script|style|noscript|svg|header|footer|nav)\b[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
-        # Prefer <article> or <main> or Naver Blog main container if present
         m = re.search(r"<(article|main)\b[^>]*>(.*?)</\1>", page, flags=re.S | re.I)
         snippet_html = m.group(2) if m else page
         text = strip_html(snippet_html)
@@ -195,16 +229,17 @@ def fetch_article_body(url: str, max_chars: int = 1600) -> str:
         return ""
 
 
-def fetch_naver_search(endpoint: str, queries: list, display: int = 15):
-    """Fetch from NAVER API HUB (news or blog) using existing NAVER_CLIENT_ID/SECRET."""
+def fetch_naver_search(endpoint: str, queries: list, display: int = 12, is_kpop_ip: bool = False):
+    """Fetch from NAVER API HUB (news or blog) and round-robin interleave across queries."""
     if not (NAVER_CLIENT_ID and NAVER_CLIENT_SECRET):
         return []
-    items = []
+    buckets = []
     headers = {
         "X-NCP-APIGW-API-KEY-ID": NAVER_CLIENT_ID,
         "X-NCP-APIGW-API-KEY": NAVER_CLIENT_SECRET,
     }
     for q in queries:
+        q_items = []
         url = (
             f"https://naverapihub.apigw.ntruss.com/search/v1/{endpoint}"
             f"?display={display}&sort=date&format=json&query="
@@ -217,22 +252,25 @@ def fetch_naver_search(endpoint: str, queries: list, display: int = 15):
                 desc = strip_html(entry.get("description", ""))
                 link = entry.get("originallink") or entry.get("link") or ""
                 if title and desc:
-                    items.append({
+                    q_items.append({
                         "source": f"naver_{endpoint}:{q}",
                         "title": title,
                         "desc": desc,
                         "link": link,
+                        "is_kpop_ip": is_kpop_ip,
                     })
             time.sleep(0.12)
         except Exception as exc:
             print(f"[WARN] Naver {endpoint} query '{q}' failed: {exc}")
-    return items
+        if q_items:
+            buckets.append(q_items)
+    return interleave_lists(buckets)
 
 
-def fetch_rss_feed(rss_url: str, source_tag: str = "rss"):
+def fetch_rss_feed(rss_url: str, source_tag: str = "rss", is_kpop_ip: bool = False):
     items = []
     try:
-        req = urllib.request.Request(rss_url, headers={"User-Agent": "SeoulPopPassBot/2.0"})
+        req = urllib.request.Request(rss_url, headers={"User-Agent": "SeoulPopPassBot/2.4"})
         with urllib.request.urlopen(req, timeout=20) as resp:
             xml_bytes = resp.read()
         root = ET.fromstring(xml_bytes)
@@ -245,33 +283,48 @@ def fetch_rss_feed(rss_url: str, source_tag: str = "rss"):
                 link_el = e.find("atom:link", ns)
                 link = link_el.attrib.get("href", "") if link_el is not None else ""
                 if title:
-                    items.append({"source": source_tag, "title": title, "desc": summary, "link": link})
+                    items.append({
+                        "source": source_tag,
+                        "title": title,
+                        "desc": summary,
+                        "link": link,
+                        "is_kpop_ip": is_kpop_ip,
+                    })
         else:
             for e in root.findall(".//item"):
                 title = strip_html(e.findtext("title", default=""))
                 summary = strip_html(e.findtext("description", default=""))
                 link = e.findtext("link", default="")
                 if title:
-                    items.append({"source": source_tag, "title": title, "desc": summary, "link": link})
+                    items.append({
+                        "source": source_tag,
+                        "title": title,
+                        "desc": summary,
+                        "link": link,
+                        "is_kpop_ip": is_kpop_ip,
+                    })
     except Exception as exc:
         print(f"[WARN] RSS fetch failed ({rss_url[:65]}...): {exc}")
     return items
 
 
-def fetch_google_news_and_alerts():
-    items = []
-    # Built-in free Google News Korean RSS (no API key needed)
-    for q in GOOGLE_NEWS_QUERIES:
+def fetch_google_news_and_alerts(queries: list, is_kpop_ip: bool = False, include_alerts: bool = False):
+    buckets = []
+    for q in queries:
         rss_url = (
             "https://news.google.com/rss/search?q="
             + urllib.parse.quote(q)
             + "&hl=ko&gl=KR&ceid=KR:ko"
         )
-        items.extend(fetch_rss_feed(rss_url, source_tag=f"gnews:{q}")[:10])
-    # User-configured Google Alerts RSS URLs (optional)
-    for rss_url in GOOGLE_ALERT_RSS_URLS:
-        items.extend(fetch_rss_feed(rss_url, source_tag="google_alert"))
-    return items
+        fetched = fetch_rss_feed(rss_url, source_tag=f"gnews:{q}", is_kpop_ip=is_kpop_ip)[:10]
+        if fetched:
+            buckets.append(fetched)
+    if include_alerts:
+        for rss_url in GOOGLE_ALERT_RSS_URLS:
+            fetched = fetch_rss_feed(rss_url, source_tag="google_alert", is_kpop_ip=False)
+            if fetched:
+                buckets.append(fetched)
+    return interleave_lists(buckets)
 
 
 def is_promising_candidate(item: dict) -> bool:
@@ -281,6 +334,13 @@ def is_promising_candidate(item: dict) -> bool:
     if any(n in item.get("title", "") for n in NOISE_KEYWORDS):
         return False
     return True
+
+
+def looks_like_kpop_ip(item: dict) -> bool:
+    if item.get("is_kpop_ip"):
+        return True
+    combined = f"{item.get('title', '')} {item.get('desc', '')}".lower()
+    return any(h in combined for h in KPOP_IP_HINTS)
 
 
 def supabase_headers(prefer: str = "", content_type: str = "application/json"):
@@ -453,7 +513,6 @@ def load_font(size: int, bold: bool = False):
     for fp in candidates:
         if os.path.exists(fp):
             try:
-                # index=1 in NotoSansCJK.ttc is typically KR (Korean), fallback to 0
                 if fp.endswith(".ttc"):
                     try:
                         return ImageFont.truetype(fp, size, index=1)
@@ -484,7 +543,7 @@ def fetch_editorial_bg_image(category: str, slug: str, w: int, h: int):
         try:
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": "SeoulPopPassBot/2.2"},
+                headers={"User-Agent": "SeoulPopPassBot/2.4"},
             )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 raw = resp.read(8_000_000)
@@ -512,7 +571,6 @@ def generate_editorial_card_bytes(row: dict) -> bytes:
     )
     if bg_photo is not None:
         img = bg_photo.convert("RGBA")
-        # Apply dark editorial scrim (heavier at top & bottom for crisp white text)
         scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         sdraw = ImageDraw.Draw(scrim)
         for y in range(h):
@@ -755,14 +813,15 @@ def insert_draft(parsed: dict):
 def send_telegram_summary(saved_rows, total_candidates):
     if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
         return
+    kpop_count = sum(1 for r in saved_rows if r.get("category") == "k_pop")
     lines = [
-        f"SPP Daily Auto-Collector v2 ({TODAY_KST})",
-        f"Scanned: {total_candidates} candidates | New drafts saved: {len(saved_rows)}",
+        f"SPP Daily Auto-Collector v2.4 ({TODAY_KST})",
+        f"Scanned: {total_candidates} candidates | New drafts saved: {len(saved_rows)} (K-Pop & IP: {kpop_count})",
         "",
     ]
     for r in saved_rows:
         flags = ", ".join(r.get("confidence_flags") or []) or "none"
-        lines.append(f"- {r['brand_name']} ({r['area']}, {r['start_date']}~{r['end_date']}) | check: {flags}")
+        lines.append(f"- [{r['category']}] {r['brand_name']} ({r['area']}, {r['start_date']}~{r['end_date']}) | check: {flags}")
     if saved_rows:
         lines.append("\nReview in Supabase Table Editor -> popups (status=draft)")
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
@@ -772,49 +831,78 @@ def send_telegram_summary(saved_rows, total_candidates):
         print(f"[WARN] Telegram notify failed: {exc}")
 
 
+def build_balanced_candidates(kpop_items: list, general_items: list, cap: int) -> list:
+    """Deduplicate by title and interleave 1 K-Pop/IP : 1 General so K-Pop & IP is never starved."""
+    seen_titles = set()
+    kpop_unique = []
+    general_unique = []
+
+    for item in kpop_items + general_items:
+        if not is_promising_candidate(item):
+            continue
+        key = re.sub(r"\W+", "", item["title"].lower())[:35]
+        if not key or key in seen_titles:
+            continue
+        seen_titles.add(key)
+        if looks_like_kpop_ip(item):
+            kpop_unique.append(item)
+        else:
+            general_unique.append(item)
+
+    balanced = []
+    ki = gi = 0
+    while len(balanced) < cap and (ki < len(kpop_unique) or gi < len(general_unique)):
+        # Guarantee strong K-Pop & IP share (1 K-Pop/IP followed by 2 General)
+        if ki < len(kpop_unique):
+            balanced.append(kpop_unique[ki])
+            ki += 1
+        for _ in range(2):
+            if len(balanced) < cap and gi < len(general_unique):
+                balanced.append(general_unique[gi])
+                gi += 1
+    return balanced, len(kpop_unique), len(general_unique)
+
+
 def main():
     missing = [k for k in ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "GEMINI_API_KEY") if not os.environ.get(k)]
     if missing:
         print(f"[ERROR] Missing required secrets: {', '.join(missing)}")
         sys.exit(1)
 
-    news_items = fetch_naver_search("news", SEARCH_QUERIES, display=15)
-    blog_items = fetch_naver_search("blog", SEARCH_QUERIES, display=15)
-    rss_items = fetch_google_news_and_alerts()
-    print(f"[INFO] Raw fetched -> Naver News: {len(news_items)}, Naver Blog: {len(blog_items)}, Google News/RSS: {len(rss_items)}")
+    # Fetch general pop-ups
+    gen_news = fetch_naver_search("news", SEARCH_QUERIES, display=12, is_kpop_ip=False)
+    gen_blog = fetch_naver_search("blog", SEARCH_QUERIES, display=12, is_kpop_ip=False)
+    gen_rss = fetch_google_news_and_alerts(GOOGLE_NEWS_QUERIES, is_kpop_ip=False, include_alerts=True)
 
-    # Interleave blog + news + rss so all 3 channels get fair coverage
-    combined = []
-    max_len = max(len(blog_items), len(news_items), len(rss_items), 0)
-    for i in range(max_len):
-        if i < len(blog_items):
-            combined.append(blog_items[i])
-        if i < len(news_items):
-            combined.append(news_items[i])
-        if i < len(rss_items):
-            combined.append(rss_items[i])
+    # Fetch dedicated K-Pop & Character/Entertainment IP pop-ups
+    kpop_news = fetch_naver_search("news", KPOP_IP_QUERIES, display=12, is_kpop_ip=True)
+    kpop_blog = fetch_naver_search("blog", KPOP_IP_QUERIES, display=12, is_kpop_ip=True)
+    kpop_rss = fetch_google_news_and_alerts(GOOGLE_NEWS_KPOP_QUERIES, is_kpop_ip=True, include_alerts=False)
 
-    seen_titles = set()
-    unique_candidates = []
-    for item in combined:
-        if not is_promising_candidate(item):
-            continue
-        key = re.sub(r"\W+", "", item["title"].lower())[:35]
-        if key and key not in seen_titles:
-            seen_titles.add(key)
-            unique_candidates.append(item)
+    print(
+        f"[INFO] Raw fetched -> General (News:{len(gen_news)}, Blog:{len(gen_blog)}, RSS:{len(gen_rss)}) | "
+        f"K-Pop & IP (News:{len(kpop_news)}, Blog:{len(kpop_blog)}, RSS:{len(kpop_rss)})"
+    )
 
-    print(f"[INFO] Filtered promising unique candidates: {len(unique_candidates)} (cap={MAX_CANDIDATES_TO_PARSE})")
+    kpop_combined = interleave_lists([kpop_blog, kpop_news, kpop_rss])
+    general_combined = interleave_lists([gen_blog, gen_news, gen_rss])
+
+    candidates, kpop_u, gen_u = build_balanced_candidates(
+        kpop_combined, general_combined, cap=MAX_CANDIDATES_TO_PARSE
+    )
+    print(
+        f"[INFO] Unique candidates -> K-Pop & IP: {kpop_u}, General: {gen_u} | "
+        f"Selected balanced batch: {len(candidates)} (cap={MAX_CANDIDATES_TO_PARSE})"
+    )
     existing_records = load_existing_records()
 
     saved = []
     parsed_count = 0
-    for item in unique_candidates[:MAX_CANDIDATES_TO_PARSE]:
+    for item in candidates:
         if len(saved) >= MAX_NEW_PER_RUN:
             break
         parsed_count += 1
 
-        # Enrich summary with full article/blog body text for accurate dates & address
         body_excerpt = fetch_article_body(item.get("link", ""))
         article_payload = f"Title: {item['title']}\nSummary: {item['desc']}"
         if body_excerpt:
@@ -854,7 +942,7 @@ def main():
                 "tokens": brand_tokens(row["brand_name"]) | brand_tokens(row["slug"].replace("-", " ")),
             })
             saved.append(row)
-            print(f"[SAVED] {row['slug']} ({row['brand_name']}) via {item['source']}")
+            print(f"[SAVED] [{row['category']}] {row['slug']} ({row['brand_name']}) via {item['source']}")
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")
             print(f"[WARN] Supabase insert failed for {brand}: {exc.code} {body}")
